@@ -15,7 +15,7 @@ const singleClass = "flex h-10 w-10 items-center justify-center rounded-lg text-
 export default function RowActions({ label, items, iconOnly = true }: Props) {
   const visible = items.filter((item) => !item.hidden);
   if (visible.length === 0) return null;
-  if (visible.length > 1) return <ActionMenu label={label} items={items} iconOnly={iconOnly} />;
+  if (visible.length > 1) return <ActionMenu label={label} items={items} iconOnly={iconOnly} showItemLabels />;
 
   const item = visible[0];
   const content = <>{item.icon}{!iconOnly && <span>{item.label}</span>}</>;
