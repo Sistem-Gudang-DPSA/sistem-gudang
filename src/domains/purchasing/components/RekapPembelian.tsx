@@ -96,13 +96,13 @@ export function RekapPembelianReport({
 
         {/* Tabel */}
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[52rem] table-fixed text-left text-sm whitespace-nowrap">
+          <table className={`w-full ${showKedatangan ? 'min-w-[60rem]' : 'min-w-[52rem]'} table-fixed text-left text-sm whitespace-nowrap`}>
             <colgroup>
               <col className="w-16" />
-              <col className="w-[18%]" />
-              <col className="w-[24%]" />
               <col className="w-[20%]" />
-              {showKedatangan && <col className="w-[18%]" />}
+              <col className="w-[26%]" />
+              <col className="w-[26%]" />
+              {showKedatangan && <col className="w-[16%]" />}
               <col />
             </colgroup>
             <thead className="bg-gray-50/80 text-gray-600 font-semibold border-b border-gray-100">
