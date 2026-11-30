@@ -119,7 +119,7 @@ export default function DataBarangGudang() {
 
   const renderRowActions = (item: ItemListRow) => (
     <div className="flex items-center justify-center">
-      <RowActions iconOnly={false} label={`Aksi barang ${item.name}`} items={[
+      <RowActions label={`Aksi barang ${item.name}`} items={[
         { key: 'location', label: item.locationId === null ? 'Tambah Lokasi' : 'Edit Lokasi', icon: <ActionIcon action={item.locationId === null ? 'add' : 'edit'} />, onClick: () => openAssignModal(item), hidden: !canAssign },
         { key: 'qr', label: 'Cetak Label QR', icon: <ActionIcon action="qr" />, onClick: () => setQrItems([item]), hidden: !item.code },
       ]} />
