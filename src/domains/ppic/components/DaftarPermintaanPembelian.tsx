@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { listApprovals } from '@/domains/ppic/api';
 import { displayDate, toDateRange } from '@/domains/inventory/date';
 import type { ApprovalRequest, ApprovalStatus } from '@/domains/ppic/types';
-import { permintaan_pembelian_path, statusPersetujuanPermintaan } from '@/domains/ppic/data/pembelian';
+import { permintaan_pembelian_path } from '@/domains/ppic/data/pembelian';
 import { useApiData } from '@/shared/lib/use-api-data';
 import Pagination from '@/shared/components/Pagination';
 import ActionMenu from '@/shared/components/ActionMenu';
@@ -24,6 +24,16 @@ const STATUS_LABEL: Record<ApprovalStatus, { label: string; cls: string }> = {
 };
 
 const purchaseLabel = (request: ApprovalRequest) => request.purchaseStatus === 'PURCHASED' ? 'Sudah dibeli' : request.purchaseStatus === 'PARTIALLY_PURCHASED' ? 'Sebagian dibeli' : request.purchaseStatus === 'NOT_PURCHASED' ? 'Belum dibeli' : 'Status belum tersedia';
+
+// Satu status untuk kolom Status Permintaan: progres pembelian dipakai setelah disetujui.
+const statusPermintaan = (request: ApprovalRequest) => {
+  if (request.status === 'approved') {
+    if (request.purchaseStatus === 'PURCHASED') return { label: 'Sudah dibeli', cls: 'bg-green-100 text-green-800 border-green-200' };
+    if (request.purchaseStatus === 'PARTIALLY_PURCHASED') return { label: 'Sebagian dibeli', cls: 'bg-amber-100 text-amber-800 border-amber-200' };
+  }
+  if (request.status === 'pending') return { label: 'Diajukan', cls: STATUS_LABEL.pending.cls };
+  return STATUS_LABEL[request.status];
+};
 
 const projectNames = (req: ApprovalRequest) => [...new Set((req.payload?.items ?? []).map((item) => item.proyek?.trim()).filter((name): name is string => !!name && name !== '-'))];
 
@@ -230,12 +240,7 @@ export function DaftarPermintaanPembelian({ basePath = permintaan_pembelian_path
                     </ul>
                   </td>
                   <td className="px-4 py-4 text-center">
-                    <div className="flex flex-col items-center gap-2">
-                      <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${STATUS_LABEL[item.status].cls}`}>{statusPersetujuanPermintaan(item)}</span>
-                      {item.status !== 'cancelled' && <span className={`rounded-full px-3 py-1 text-xs font-semibold ${item.purchaseStatus === 'PURCHASED' ? 'bg-green-100 text-green-800' : 'bg-amber-50 text-amber-800'}`}>
-                        {purchaseLabel(item)}
-                      </span>}
-                    </div>
+                    <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${statusPermintaan(item).cls}`}>{statusPermintaan(item).label}</span>
                   </td>
                   <td className="px-4 py-4 text-center">
                     <div className="flex justify-center">

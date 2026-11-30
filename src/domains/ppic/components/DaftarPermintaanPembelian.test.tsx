@@ -249,7 +249,7 @@ describe('purchase status and edit links', () => {
       row(3, 'approved', { purchaseStatus: 'PURCHASED' }),
     ]) });
     render(withUser(<DaftarPermintaanPembelianPPIC basePath="/dashboard/gudang/transaksi/permintaan-pembelian" />, ['purchase-request.create']));
-    expect(await screen.findByText('Belum dibeli')).toBeTruthy();
+    expect(await screen.findByText('Diajukan')).toBeTruthy();
     expect(screen.getByText('Sebagian dibeli')).toBeTruthy();
     expect(screen.getByText('Sudah dibeli')).toBeTruthy();
     await openActions();
@@ -332,13 +332,13 @@ describe.each([
   ['Gudang', PermintaanPembelianGudang, '/dashboard/gudang/transaksi/permintaan-pembelian'],
 ] as const)('kolom rincian permintaan %s', (_division, Component, basePath) => {
   it.each([
-    ['pending', 'NOT_PURCHASED', 'Belum Disetujui', 'Belum dibeli'],
-    ['approved', 'NOT_PURCHASED', 'Disetujui', 'Belum dibeli'],
-    ['approved', 'PARTIALLY_PURCHASED', 'Disetujui', 'Sebagian dibeli'],
-    ['approved', 'PURCHASED', 'Disetujui', 'Sudah dibeli'],
-    ['rejected', 'NOT_PURCHASED', 'Ditolak', 'Belum dibeli'],
-    ['revision_requested', 'NOT_PURCHASED', 'Perlu Revisi', 'Belum dibeli'],
-  ])('menyatukan persetujuan %s dan pembelian %s dalam Status Permintaan', async (status, purchaseStatus, approvalLabel, purchaseLabel) => {
+    ['pending', 'NOT_PURCHASED', 'Diajukan'],
+    ['approved', 'NOT_PURCHASED', 'Disetujui'],
+    ['approved', 'PARTIALLY_PURCHASED', 'Sebagian dibeli'],
+    ['approved', 'PURCHASED', 'Sudah dibeli'],
+    ['rejected', 'NOT_PURCHASED', 'Ditolak'],
+    ['revision_requested', 'NOT_PURCHASED', 'Perlu Revisi'],
+  ])('menampilkan satu status %s + %s di kolom Status Permintaan', async (status, purchaseStatus, label) => {
     installFakeApi({ 'GET /api/v1/approvals': paged([row(1, status, { purchaseStatus })]) });
     render(withUser(<Component />, ['approval.view']));
     await screen.findByText('Triplex — 5 Lbr');
@@ -346,8 +346,7 @@ describe.each([
     const statusIndex = headers.findIndex((header) => header.textContent === 'Status Permintaan');
     const cells = within(screen.getAllByRole('row')[1]).getAllByRole('cell');
     expect(cells).toHaveLength(headers.length);
-    expect(within(cells[statusIndex]).getByText(approvalLabel)).not.toBeNull();
-    expect(within(cells[statusIndex]).getByText(purchaseLabel)).not.toBeNull();
+    expect(cells[statusIndex].textContent).toBe(label);
     expect(screen.queryByRole('columnheader', { name: 'Status Persetujuan' })).toBeNull();
     expect(screen.queryByRole('columnheader', { name: 'Status Pembelian' })).toBeNull();
   });
@@ -378,8 +377,7 @@ describe.each([
     expect(within(cells[5]).getByText('Proyek / Client: CV SINAR ABADI')).not.toBeNull();
     expect(cells[5].className).not.toContain('truncate');
     expect(cells).toHaveLength(8);
-    expect(cells[6].textContent).toContain('Belum Disetujui');
-    expect(cells[6].textContent).toContain('Status belum tersedia');
+    expect(cells[6].textContent).toBe('Diajukan');
     expect(screen.queryByRole('menu')).toBeNull();
     expect(screen.getByRole('button', { name: 'Aksi permintaan 1' }).textContent).toBe('');
     await openActions();
