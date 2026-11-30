@@ -6,12 +6,14 @@ import StokMinimumCell from '@/domains/inventory/components/data-barang/StokMini
 import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import { useCan } from '@/domains/auth/user-context';
-import { Plus, Edit2, Trash2, Filter, MoreHorizontal, Images, ListChecks } from 'lucide-react';
+import { Plus, Filter, Images, ListChecks } from 'lucide-react';
 import { createItem, deleteItem, updateItem } from '@/domains/inventory/api';
 import type { ItemListRow } from '@/domains/inventory/types';
 import { downloadCsv } from '@/shared/lib/csv';
 import { ApiError } from '@/shared/lib/api-client';
 import TableFooter from '@/shared/components/TableFooter';
+import RowActions from '@/shared/components/RowActions';
+import ActionIcon from '@/shared/components/ActionIcon';
 import { ExportExcellButton } from '@/shared/components/Tombol';
 import { kodeKategoriNotice } from '@/domains/inventory/item-code-notice';
 import { useDataBarang } from '@/domains/inventory/components/data-barang/useDataBarang';
@@ -142,24 +144,12 @@ export default function DataBarangPPIC() {
   ];
 
   const renderRowActions = (item: ItemListRow) => (
-    <>
-      <div className="flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-        {canUpdate && (
-          <button onClick={() => handleEdit(item)} className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="Edit Data">
-            <Edit2 className="w-4 h-4" />
-          </button>
-        )}
-        {canDelete && (
-          <button onClick={() => handleHapus(item.id)} className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition-colors" title="Hapus Data">
-            <Trash2 className="w-4 h-4" />
-          </button>
-        )}
-      </div>
-      {/* Fallback for mobile/non-hover */}
-      <button className="md:hidden p-1.5 text-gray-400 hover:bg-gray-100 rounded-lg">
-        <MoreHorizontal className="w-4 h-4" />
-      </button>
-    </>
+    <div className="flex items-center justify-center">
+      <RowActions label={`Aksi barang ${item.name}`} items={[
+        { key: 'edit', label: 'Edit Data', icon: <ActionIcon action="edit" />, onClick: () => handleEdit(item), hidden: !canUpdate },
+        { key: 'delete', label: 'Hapus Data', icon: <ActionIcon action="delete" />, onClick: () => handleHapus(item.id), danger: true, hidden: !canDelete },
+      ]} />
+    </div>
   );
 
   return (

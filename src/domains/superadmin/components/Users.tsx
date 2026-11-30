@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import {
   Users, UserPlus, ShieldCheck,
   UserCog, Package, ShoppingCart, Wallet, Search,
-  AlertCircle, X, Edit2, Trash2
+  AlertCircle, X
 } from "lucide-react";
 import { createUser, deleteUser, listRoles, listUsers, updateUser } from "@/domains/superadmin/api";
 import type { Role, UserAccount } from "@/domains/superadmin/types";
@@ -13,6 +13,8 @@ import { useApiData } from "@/shared/lib/use-api-data";
 import { useCan } from "@/domains/auth/user-context";
 import { useClampPage } from "@/shared/lib/use-page";
 import Pagination from "@/shared/components/Pagination";
+import RowActions from "@/shared/components/RowActions";
+import ActionIcon from "@/shared/components/ActionIcon";
 import SortableTh, { useSort } from "@/shared/components/SortableTh";
 
 
@@ -234,21 +236,11 @@ export default function UserManagementPage() {
                       : '-'}
                   </td>
                   <td className="px-6 py-4 text-right">
-                    <div className="flex items-center justify-end gap-1">
-                      {canUpdate && <button
-                        onClick={() => handleEdit(user)}
-                        className="p-2 text-gray-400 hover:text-blue-600 transition-colors"
-                        title="Edit user"
-                      >
-                        <Edit2 className="w-4 h-4" />
-                      </button>}
-                      {canDelete && <button
-                        onClick={() => handleDelete(user)}
-                        className="p-2 text-gray-400 hover:text-red-600 transition-colors"
-                        title="Hapus user"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>}
+                    <div className="flex items-center justify-end">
+                      <RowActions label={`Aksi user ${user.username}`} items={[
+                        { key: 'edit', label: 'Edit user', icon: <ActionIcon action="edit" />, onClick: () => handleEdit(user), hidden: !canUpdate },
+                        { key: 'delete', label: 'Hapus user', icon: <ActionIcon action="delete" />, onClick: () => handleDelete(user), danger: true, hidden: !canDelete },
+                      ]} />
                     </div>
                   </td>
                 </tr>

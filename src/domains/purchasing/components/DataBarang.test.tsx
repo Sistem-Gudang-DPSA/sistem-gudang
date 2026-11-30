@@ -157,13 +157,16 @@ it('Filter stok kosong dikirim ke API daftar barang', async () => {
   await waitFor(() => expect(api.calls('GET /api/v1/items').at(-1)?.query.get('stock')).toBe('empty'));
 });
 
-it('menempatkan Detail tepat di kanan Lokasi dan membuka material sesuai baris', async () => {
+it('menempatkan aksi Detail tepat di kanan Lokasi dan membuka material sesuai baris', async () => {
   installFakeApi({ ...supplierRoutes, 'GET /api/v1/items': paged([item, { ...item, id: 2, name: 'Barang 2' }]) });
   render(<AuthUserProvider user={userWith(['item.view'])}><DataBarang /></AuthUserProvider>);
   await screen.findByText('Barang 1');
   const headers = screen.getAllByRole('columnheader').map((header) => header.textContent);
-  expect(headers.slice(-2)).toEqual(['Lokasi', 'Detail']);
-  expect(screen.getByRole('link', { name: 'Detail supplier Barang 1' }).getAttribute('href')).toBe('/dashboard/purchasing/master/data-barang/1');
+  expect(headers.slice(-2)).toEqual(['Lokasi', 'Aksi']);
+  const detail = screen.getByRole('link', { name: 'Detail supplier Barang 1' });
+  expect(detail.getAttribute('href')).toBe('/dashboard/purchasing/master/data-barang/1');
+  expect(detail.querySelector('svg')).not.toBeNull();
+  expect(detail.textContent).toBe('');
   expect(screen.getByRole('link', { name: 'Detail supplier Barang 2' }).getAttribute('href')).toBe('/dashboard/purchasing/master/data-barang/2');
 });
 

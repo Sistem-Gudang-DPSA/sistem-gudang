@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { installFakeApi, paged, fail } from '@/test/fake-api';
 import { withUser } from '@/test/as-user';
 import Inbox from './DaftarPermintaanPembelian';
@@ -17,7 +17,7 @@ const row = (step = 2, status = 'pending') => ({
 it('PPIC sees incoming requests with review links and its own new-request action, no requester editing', async () => {
   installFakeApi({ 'GET /api/v1/approvals': paged([row()]) });
   render(withUser(<Inbox />, ['purchase-request.approve', 'purchase-request.create']));
-  expect(await screen.findByText('Menunggu PPIC')).not.toBeNull();
+  expect(await screen.findByText('Diajukan')).not.toBeNull();
   expect(screen.getByText('imel')).not.toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Aksi permintaan 7' }));
   expect(screen.getByRole('menuitem', { name: 'Tinjau Permintaan' }).getAttribute('href')).toBe('/dashboard/ppic/transaksi/permintaan-pembelian/7');
@@ -25,6 +25,24 @@ it('PPIC sees incoming requests with review links and its own new-request action
   expect(screen.queryByRole('menuitem', { name: 'Edit' })).toBeNull();
   expect(screen.queryByRole('menuitem', { name: 'Batalkan' })).toBeNull();
   expect(screen.getByRole('menuitem', { name: 'Cetak' })).not.toBeNull();
+});
+
+it('menampilkan qty realisasi dan menyegarkan detail saat jendela kembali fokus', async () => {
+  const api = installFakeApi({
+    'GET /api/v1/approvals/7': { request: row(3), actions: [] },
+    'GET /api/v1/approvals/7/mapping': {
+      approvalRequestId: 7, status: 'PARTIAL',
+      lines: [{ lineIndex: 0, namaBarang: 'Triplex', qty: 2, satuan: 'Lbr', proyek: 'PT MAJU JAYA', noSpk: '', mappedQty: 1, remainingQty: 1, mappings: [] }],
+    },
+  });
+  render(withUser(<Tinjau />, ['purchase-request.approve']));
+  const baris = (await screen.findByText('Triplex')).closest('tr')!;
+  expect(screen.getByRole('columnheader', { name: 'Qty Realisasi' })).not.toBeNull();
+  await waitFor(() => expect(within(baris).getByText('1')).not.toBeNull());
+
+  const sebelum = api.calls('GET /api/v1/approvals/7').length;
+  fireEvent(window, new Event('focus'));
+  await waitFor(() => expect(api.calls('GET /api/v1/approvals/7').length).toBe(sebelum + 1));
 });
 
 it('PPIC create URL membuka form dengan identitas terisi dari akun', () => {
@@ -88,6 +106,7 @@ it('users without approval permission cannot approve, reject or request a revisi
   const api = installFakeApi({ 'GET /api/v1/approvals/7': { request: row(), actions: [] } });
   render(withUser(<Tinjau />, ['approval.view']));
   await screen.findByText('Anda tidak memiliki izin menyetujui permintaan pembelian.');
+  expect(screen.queryByRole('columnheader', { name: 'Qty Realisasi' })).toBeNull();
   for (const name of ['Setuju', 'Tolak', 'Revisi']) expect(screen.queryByRole('button', { name })).toBeNull();
   expect(api.calls('POST /api/v1/approvals/7/approve')).toHaveLength(0);
 });

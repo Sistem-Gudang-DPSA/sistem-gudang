@@ -30,6 +30,17 @@ function setup(updated: Record<string, unknown>, extra: Record<string, unknown> 
   return api;
 }
 
+const openRowMenu = (name = 'Barang 1') => {
+  fireEvent.click(screen.getByRole('button', { name: `Aksi barang ${name}` }));
+  return screen.getByRole('menu', { name: `Aksi barang ${name}` });
+};
+const rowAction = (name: string, label: string) => {
+  const direct = screen.queryByRole('button', { name: label });
+  if (direct) return direct;
+  const menu = screen.queryByRole('menu', { name: `Aksi barang ${name}` }) ?? openRowMenu(name);
+  return within(menu).getByRole('menuitem', { name: label });
+};
+
 // Ubah kategori satu barang di mode edit lalu simpan.
 async function ubahKategori(kategori: string) {
   await screen.findByText('Barang 1');
@@ -143,7 +154,7 @@ describe('DataBarang superadmin: detail penerimaan dummy', () => {
     fireEvent.click(row);
     expect(nav.push).not.toHaveBeenCalled();
     expect(screen.getByRole('columnheader', { name: 'Aksi' })).not.toBeNull();
-    expect(screen.getByTitle('Sesuaikan stok')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Sesuaikan stok' })).not.toBeNull();
   });
 
   it('tidak menavigasi saat checkbox atau tombol aksi di dalam baris diklik', async () => {
@@ -151,8 +162,8 @@ describe('DataBarang superadmin: detail penerimaan dummy', () => {
     setup({}, {}, { rows: [item] });
     const row = (await screen.findByText('Barang 1')).closest('tr')!;
     fireEvent.click(within(row).getByLabelText('Pilih Barang 1'));
-    fireEvent.click(within(row).getByTitle('Hapus barang (dobel/salah input)'));
-    fireEvent.click(within(row).getByTitle('Sesuaikan stok'));
+    fireEvent.click(rowAction('Barang 1', 'Hapus barang'));
+    fireEvent.click(rowAction('Barang 1', 'Sesuaikan stok'));
     expect(nav.push).not.toHaveBeenCalled();
   });
 
@@ -199,7 +210,7 @@ describe('DataBarang superadmin: Hapus', () => {
     setup({}, { 'DELETE /api/v1/items/1': fail(409, 'Still in use by other data') });
     await screen.findByText('Barang 1');
     expect(screen.queryByRole('button', { name: /Hapus Massal/ })).toBeNull();
-    fireEvent.click(screen.getByTitle('Hapus barang (dobel/salah input)'));
+    fireEvent.click(rowAction('Barang 1', 'Hapus barang'));
     expect(window.confirm).toHaveBeenCalledWith('Hapus barang "Barang 1" (LEM013)? Tindakan ini tidak bisa dibatalkan.');
     expect(await screen.findByText('Barang "Barang 1" tidak bisa dihapus karena sudah dipakai transaksi.')).not.toBeNull();
   });
@@ -255,7 +266,7 @@ describe('DataBarang superadmin: Sesuaikan Stok', () => {
     let n = 0;
     const api = setup({}, { 'PATCH /api/v1/items/1/stock': () => (++n === 1 ? fail(500, 'timeout') : item) }, { user: { id: 1, username: 'u', email: 'u@x.id', roleId: 1, roleName: 'SA', isSuperadmin: true, permissions: [] } });
     await screen.findByText('Barang 1');
-    fireEvent.click(screen.getByTitle('Sesuaikan stok'));
+    fireEvent.click(rowAction('Barang 1', 'Sesuaikan stok'));
     fireEvent.change(screen.getByPlaceholderText('Contoh: 10 atau -5'), { target: { value: '10' } });
     fireEvent.change(screen.getByPlaceholderText(/Contoh: Penerimaan/), { target: { value: 'koreksi' } });
     fireEvent.click(screen.getByText('Simpan'));
@@ -266,7 +277,8 @@ describe('DataBarang superadmin: Sesuaikan Stok', () => {
     expect(a.headers.get('Idempotency-Key')).toBeTruthy();
     expect(b.headers.get('Idempotency-Key')).toBe(a.headers.get('Idempotency-Key'));
 
-    fireEvent.click(await screen.findByTitle('Sesuaikan stok'));
+    await screen.findByText('Barang 1');
+    fireEvent.click(rowAction('Barang 1', 'Sesuaikan stok'));
     fireEvent.change(screen.getByPlaceholderText('Contoh: 10 atau -5'), { target: { value: '10' } });
     fireEvent.change(screen.getByPlaceholderText(/Contoh: Penerimaan/), { target: { value: 'koreksi' } });
     fireEvent.click(screen.getByText('Simpan'));

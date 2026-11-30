@@ -5,12 +5,14 @@ import StockNotificationDetail from '@/domains/inventory/components/data-barang/
 import StokMinimumCell from '@/domains/inventory/components/data-barang/StokMinimumCell';
 import { useState } from 'react';
 import { useCan } from '@/domains/auth/user-context';
-import { Plus, Edit2, QrCode } from 'lucide-react';
+import { Plus, QrCode } from 'lucide-react';
 import { assignItemLocation, bulkAssignItemLocation } from '@/domains/inventory/api';
 import type { ItemListRow } from '@/domains/inventory/types';
 import { ApiError } from '@/shared/lib/api-client';
 import { downloadCsv } from '@/shared/lib/csv';
 import { ExportExcellButton } from '@/shared/components/Tombol';
+import RowActions from '@/shared/components/RowActions';
+import ActionIcon from '@/shared/components/ActionIcon';
 import TableFooter from '@/shared/components/TableFooter';
 import SelectionBanner from '@/shared/components/SelectionBanner';
 import PrintQrModal from './data-barang/PrintQrModal';
@@ -116,32 +118,11 @@ export default function DataBarangGudang() {
   ];
 
   const renderRowActions = (item: ItemListRow) => (
-    <div className="flex items-center justify-center gap-2">
-      {item.locationId === null && canAssign ? (
-        <button
-          onClick={() => openAssignModal(item)}
-          className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-[#FF8A00]/10 text-[#FF8A00] text-xs font-bold rounded-lg hover:bg-[#FF8A00]/20 transition-all duration-200 opacity-90 group-hover:opacity-100"
-        >
-          <Plus className="w-3.5 h-3.5" strokeWidth={2.5} />
-          Tambah Lokasi
-        </button>
-      ) : canAssign && (
-        <button
-          onClick={() => openAssignModal(item)}
-          className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-[#FF8A00]/10 text-[#FF8A00] text-xs font-bold rounded-lg hover:bg-[#FF8A00]/20 transition-all duration-200 opacity-90 group-hover:opacity-100"
-        >
-          <Edit2 className="w-3.5 h-3.5" strokeWidth={2.5} />
-          Edit Lokasi
-        </button>
-      )}
-      {item.code && <button
-        onClick={() => setQrItems([item])}
-        className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-gray-50 text-gray-600 text-xs font-bold rounded-lg hover:bg-gray-100 transition-all duration-200 opacity-90 group-hover:opacity-100"
-        title="Cetak label QR"
-      >
-        <QrCode className="w-3.5 h-3.5" strokeWidth={2.5} />
-        QR
-      </button>}
+    <div className="flex items-center justify-center">
+      <RowActions iconOnly={false} label={`Aksi barang ${item.name}`} items={[
+        { key: 'location', label: item.locationId === null ? 'Tambah Lokasi' : 'Edit Lokasi', icon: <ActionIcon action={item.locationId === null ? 'add' : 'edit'} />, onClick: () => openAssignModal(item), hidden: !canAssign },
+        { key: 'qr', label: 'Cetak Label QR', icon: <ActionIcon action="qr" />, onClick: () => setQrItems([item]), hidden: !item.code },
+      ]} />
     </div>
   );
 
