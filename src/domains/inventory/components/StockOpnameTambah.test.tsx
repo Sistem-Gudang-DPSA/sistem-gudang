@@ -39,6 +39,11 @@ describe('isi stok opname Gudang', () => {
     expect(await screen.findByText(/Progress: 1 \/ 2 barang/)).not.toBeNull();
     expect(screen.queryByRole('columnheader', { name: /Jumlah Administrasi|Selisih/ })).toBeNull();
     expect(screen.getByLabelText('Jumlah fisik Triplex')).toHaveProperty('value', '8');
+    const nama = screen.getByText('Triplex').closest('td') as HTMLElement;
+    expect(nama.className).toContain('whitespace-normal');
+    expect(nama.className).toContain('break-words');
+    expect((screen.getByLabelText('Jumlah fisik Triplex').closest('td') as HTMLElement).className).toContain('w-24');
+    expect(screen.getByRole('columnheader', { name: 'Jumlah Fisik' }).className).toContain('w-24');
   });
 
   it('saves entered rows as Draft without submitting and reports that system stock did not change', async () => {

@@ -57,7 +57,7 @@ function Detail({ id }: { id: number }) {
           <table className="w-full text-left text-sm whitespace-nowrap">
             <thead className={`${STICKY_HEAD_CLASS} bg-gray-50 text-gray-600 font-semibold border-b border-gray-100`}>
               <tr>
-                {['No', 'Kode Barang', 'Nama Barang', 'Kategori', 'Satuan', 'Jumlah Administrasi', 'Jumlah Fisik', 'Jumlah Selisih', 'Keterangan'].map((label) => <th key={label} scope="col" className={`px-6 py-3 ${label.startsWith('Jumlah') ? 'text-right' : ''}`}>{label}</th>)}
+                {['No', 'Kode Barang', 'Nama Barang', 'Kategori', 'Satuan', 'Jumlah Administrasi', 'Jumlah Fisik', 'Jumlah Selisih', 'Keterangan'].map((label) => <th key={label} scope="col" className={`px-6 py-3 ${label.startsWith('Jumlah') ? 'text-right' : ''} ${label === 'Jumlah Fisik' ? 'w-24 whitespace-normal' : ''} ${label === 'Nama Barang' ? 'w-48' : ''}`}>{label}</th>)}
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
@@ -65,11 +65,11 @@ function Detail({ id }: { id: number }) {
                 <tr key={line.itemId} className="hover:bg-[#FF8A00]/5 transition-colors">
                   <td className="px-6 py-3 text-gray-500">{index + 1}</td>
                   <td className="px-6 py-3 font-mono text-xs text-gray-600">{line.itemCode ?? '-'}</td>
-                  <td className="px-6 py-3 font-bold text-gray-900">{line.itemName}</td>
+                  <td className="px-6 py-3 font-bold text-gray-900 whitespace-normal break-words">{line.itemName}</td>
                   <td className="px-6 py-3"><KategoriBadge category={line.category} /></td>
                   <td className="px-6 py-3 text-gray-700">{line.unit}</td>
                   <td className="px-6 py-3 text-right text-gray-700">{fmt(line.systemQty)}</td>
-                  <td className="px-6 py-3 text-right font-bold text-gray-900">{fmt(line.physicalQty)}</td>
+                  <td className="px-6 py-3 text-right font-bold text-gray-900 w-24">{fmt(line.physicalQty)}</td>
                   <td className={`px-6 py-3 text-right font-bold ${line.difference != null && line.difference < 0 ? 'text-red-600' : 'text-gray-700'}`}>{line.difference == null ? '-' : `${line.difference > 0 ? '+' : ''}${line.difference.toLocaleString('id-ID')}`}</td>
                   <td className="px-6 py-3 whitespace-normal text-gray-700">{line.note ?? '-'}</td>
                 </tr>

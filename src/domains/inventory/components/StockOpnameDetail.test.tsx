@@ -41,6 +41,10 @@ describe.each(paths)('Stok opname %s', (base) => {
     }
     expect(screen.getByText('-2')).not.toBeNull();
     expect(screen.getByText('Hasil audit')).not.toBeNull();
+    const nama = screen.getByText('Triplex').closest('td') as HTMLElement;
+    expect(nama.className).toContain('whitespace-normal');
+    expect(nama.className).toContain('break-words');
+    expect(screen.getByRole('columnheader', { name: 'Jumlah Fisik' }).className).toContain('w-24');
     expect(screen.getByRole('link', { name: 'Kembali ke Stok Opname' }).getAttribute('href')).toBe(base);
     expect(screen.queryByRole('dialog')).toBeNull();
   });

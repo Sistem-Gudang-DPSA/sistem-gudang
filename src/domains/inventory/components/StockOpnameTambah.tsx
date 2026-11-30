@@ -210,7 +210,7 @@ function FormIsi({ detail, base }: { detail: StockOpnameDetail; base: string }) 
           <table className="w-full text-left text-sm whitespace-nowrap">
             <thead className={`${STICKY_HEAD_CLASS} bg-gray-50 text-gray-600 font-semibold border-b border-gray-100`}>
               <tr>
-                {['No', 'Kode Barang', 'Nama Barang', 'Kategori', 'Satuan', 'Jumlah Fisik', 'Keterangan', 'Aksi'].map((label) => <th key={label} scope="col" className={`px-6 py-3 ${['Jumlah Fisik', 'Aksi'].includes(label) ? 'text-center' : ''}`}>{label}</th>)}
+                {['No', 'Kode Barang', 'Nama Barang', 'Kategori', 'Satuan', 'Jumlah Fisik', 'Keterangan', 'Aksi'].map((label) => <th key={label} scope="col" className={`px-6 py-3 ${['Jumlah Fisik', 'Aksi'].includes(label) ? 'text-center' : ''} ${label === 'Jumlah Fisik' ? 'w-24 whitespace-normal' : ''} ${label === 'Nama Barang' ? 'w-48' : ''}`}>{label}</th>)}
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
@@ -218,10 +218,10 @@ function FormIsi({ detail, base }: { detail: StockOpnameDetail; base: string }) 
                 <tr key={row.itemId} className="hover:bg-[#FF8A00]/5 transition-colors">
                   <td className="px-6 py-3 text-gray-500">{index + 1}</td>
                   <td className="px-6 py-3 font-mono text-xs text-gray-600">{row.itemCode ?? '-'}</td>
-                  <td className="px-6 py-3 font-bold text-gray-900">{row.itemName}</td>
+                  <td className="px-6 py-3 font-bold text-gray-900 whitespace-normal break-words">{row.itemName}</td>
                   <td className="px-6 py-3"><KategoriBadge category={row.category} /></td>
                   <td className="px-6 py-3 text-gray-700">{row.unit}</td>
-                  <td className="px-4 py-2 w-32">
+                  <td className="px-4 py-2 w-24">
                     {readOnly ? <p className="px-2 text-right">{row.jumlah || '-'}</p> : <input {...PHYSICAL_QTY_INPUT} aria-label={`Jumlah fisik ${row.itemName}`} value={row.jumlah} placeholder="0" onChange={(e) => patchRow(row.itemId, { jumlah: decimalOnlyMax(e.target.value, 3) })} className="w-full rounded-lg border border-gray-300 px-3 py-2 text-right" />}
                   </td>
                   <td className="px-4 py-2 min-w-44">
