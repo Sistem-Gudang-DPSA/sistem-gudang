@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Plus, Search, Tags } from "lucide-react";
+import { Plus, Search, Tags, Trash, Trash2 } from "lucide-react";
 import type { ItemLookup } from "@/domains/inventory/api";
 import type { ListParams, PaginatedResult, SortParams } from "@/domains/inventory/types";
 import { useClampPage } from '@/shared/lib/use-page';
@@ -208,7 +208,7 @@ export default function MasterLookup({ config }: { config: LookupConfig }) {
                   {canDelete && (
                     <td className="px-6 py-3 text-right">
                       <button onClick={() => hapus(r)} aria-label={`Hapus ${r.name}`} className="px-3 py-1 bg-red-50 text-red-600 font-bold rounded-lg text-xs hover:bg-red-100 transition-all border border-red-100">
-                        Hapus
+                        <Trash2 className="w-4 h-4" />
                       </button>
                     </td>
                   )}

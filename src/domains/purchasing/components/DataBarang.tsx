@@ -16,6 +16,7 @@ import DataBarangTable, { type BarangColumn, KategoriBadge, StokCell } from '@/d
 import DataBarangToolbar, { FilterToggle } from '@/domains/inventory/components/data-barang/DataBarangToolbar';
 import BulkSupplierAction, { type SupplierMappingResult } from '@/domains/inventory/components/data-barang/BulkSupplierAction';
 import { formatSupplierAmount, materialSuppliers, sortBySupplierAverage, supplierPriceSummary } from '../material-suppliers';
+import { Eye } from 'lucide-react';
 
 export default function DataBarangPurchasing() {
   const canView = useCan('item.view');
@@ -70,9 +71,9 @@ export default function DataBarangPurchasing() {
         {locationCode(item.locationId)}
       </span>
     ) },
-    { label: 'Detail', cell: (item) => canView ? (
+    { label: 'Aksi', cell: (item) => canView ? (
       <Link href={`/dashboard/purchasing/master/data-barang/${item.id}`} aria-label={`Detail supplier ${item.name}`} className="inline-block rounded-lg border border-purple-100 bg-purple-50 px-3 py-1.5 text-xs font-semibold text-purple-700 hover:bg-purple-100">
-        Detail
+        <Eye className="w-4 h-4 mr-1 inline" />
       </Link>
     ) : '-' },
   ];

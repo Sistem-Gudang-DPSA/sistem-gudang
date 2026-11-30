@@ -212,7 +212,7 @@ export default function DataSupplierScreen({ detailHref, paginationActiveClass }
                     <td className="px-6 py-4 max-w-xs truncate" title={item.address}>{item.address}</td>
                     <td className="px-6 py-4 text-center">
                       <div className="flex items-center justify-center gap-2">
-                        <ActionMenu label={`Aksi ${item.name}`} iconOnly items={[
+                        <ActionMenu label={`Aksi ${item.name}`} iconOnly showItemLabels items={[
                           { key: 'detail', label: 'Detail Barang', href: detailHref(item.id), icon: <ActionIcon action="detail" /> },
                           { key: 'edit', label: 'Edit', onClick: () => handleEdit(item), icon: <ActionIcon action="edit" />, hidden: !canUpdate },
                           { key: 'delete', label: 'Hapus', onClick: () => { void handleHapus(item.id); }, icon: <ActionIcon action="delete" />, danger: true, hidden: !canDelete },
