@@ -17,7 +17,7 @@ const row = (step = 2, status = 'pending') => ({
 it('PPIC sees incoming requests with review links and its own new-request action, no requester editing', async () => {
   installFakeApi({ 'GET /api/v1/approvals': paged([row()]) });
   render(withUser(<Inbox />, ['purchase-request.approve', 'purchase-request.create']));
-  expect(await screen.findByText('Menunggu PPIC')).not.toBeNull();
+  expect(await screen.findByText('Diajukan')).not.toBeNull();
   expect(screen.getByText('imel')).not.toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Aksi permintaan 7' }));
   expect(screen.getByRole('menuitem', { name: 'Tinjau Permintaan' }).getAttribute('href')).toBe('/dashboard/ppic/transaksi/permintaan-pembelian/7');
