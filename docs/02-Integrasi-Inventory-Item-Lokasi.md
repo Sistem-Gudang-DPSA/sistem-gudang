@@ -85,9 +85,10 @@ atau `updateItem()` dengan field lengkap. Tombol hapus memanggil
 List dari `listItems()`. Kolom **Harga Rata-rata** menggantikan Harga Terbaru
 khusus Purchasing. Nilainya adalah jumlah harga material dari seluruh
 supplier dibagi jumlah supplier, tanpa pembobotan sisa stok. Supplier dengan
-stok nol dan harga nol tetap dihitung. Nilai tersebut juga dipakai pada
-export CSV. Pengurutan Harga Rata-rata dilakukan pada seluruh hasil yang
-sudah dimuat, tanpa mengirim sort key `averagePrice` ke backend.
+stok nol dan harga nol tetap dihitung. Header dan nilai kolom ini rata kanan.
+Nilai tersebut juga dipakai pada export CSV. Pengurutan Harga Rata-rata
+dilakukan pada seluruh hasil yang sudah dimuat, tanpa mengirim sort key
+`averagePrice` ke backend.
 
 Kolom **Detail** tepat di kanan Lokasi membuka
 `/dashboard/purchasing/master/data-barang/[id]` dengan permission `item.view`.
@@ -209,7 +210,8 @@ ditutup. Banner hijau di atas tabel menampilkan jumlah baris terpilih beserta
 tombol **Bersihkan pilihan**.
 
 Kolom harga pada Data Barang PPIC, Purchasing, dan Superadmin memakai label
-**Harga Terbaru** dan format ribuan `id-ID` yang sama (contoh `1.000`).
+**Harga Terbaru** dan format ribuan `id-ID` yang sama dengan awalan `Rp`
+(contoh `Rp 1.000`), dengan header dan nilai rata kanan.
 Bila respons `GET /items` menyertakan tanggal harga terakhir, sel yang sama
 menampilkan baris kecil **per DD-MM-YYYY** di bawah harga. Field itu belum
 ada di kontrak backend (usul nama `priceUpdatedAt`, diisi saat harga menempel

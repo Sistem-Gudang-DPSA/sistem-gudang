@@ -87,7 +87,7 @@ export function DaftarPermintaanPembelian({ basePath = permintaan_pembelian_path
     <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 pb-10">
       <div className="flex flex-col justify-start mb-8 gap-2">
         <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-gray-900 mb-1 uppercase">DAFTAR PERMINTAAN PEMBELIAN</h1>
-        <p className="text-gray-500 text-sm">{reviewMode ? 'Tinjau permintaan dari Gudang sebelum diteruskan ke Purchasing.' : 'Kelola pengajuan permintaan pembelian barang.'}</p>
+        <p className="text-gray-500 text-sm">{reviewMode ? 'Kelola dan tinjau permintaan pembelian sebelum diteruskan ke Purchasing.' : 'Kelola pengajuan permintaan pembelian barang.'}</p>
       </div>
 
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex flex-col">
@@ -173,7 +173,7 @@ export function DaftarPermintaanPembelian({ basePath = permintaan_pembelian_path
             </div>
           </div>
 
-          {!reviewMode && canCreate && (
+          {canCreate && (
             <Link href={`${basePath}/tambah`} className="w-full lg:w-auto">
               <button className="flex items-center justify-center gap-2 px-5 py-2.5 bg-[#FF8A00] text-white font-semibold rounded-xl hover:bg-orange-600 shadow-sm shadow-orange-500/20 transition-all text-sm shrink-0 w-full">
                 <Plus className="w-4 h-4" />
@@ -293,7 +293,7 @@ export function DaftarPermintaanPembelian({ basePath = permintaan_pembelian_path
                     <th className="px-4 py-3">Proyek</th>
                     <th className="px-4 py-3">No SPK</th>
                     <th className="px-4 py-3">Keterangan</th>
-                    <th className="px-4 py-3">Deadline Tanggal</th>
+                    <th className="px-4 py-3">Tanggal Kirim</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">
