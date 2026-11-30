@@ -78,7 +78,12 @@ function FormBody({ detail }: { detail: StockReconciliationDetail | null }) {
       month: Number(month),
       year: Number(year),
       notes: notes.trim() || undefined,
-      lines: rows.map((row) => ({ itemId: row.itemId, physicalQty: toNum(row.jumlah), note: row.keterangan.trim() || undefined })),
+      lines: rows.map((row) => ({
+        itemId: row.itemId,
+        physicalQty: toNum(row.jumlah),
+        reviewedSystemQty: row.reviewedSystemQty ?? undefined,
+        note: row.keterangan.trim() || undefined,
+      })),
     };
     try {
       if (!editing) idempotencyKey.current = crypto.randomUUID();

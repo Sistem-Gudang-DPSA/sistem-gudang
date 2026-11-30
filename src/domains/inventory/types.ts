@@ -359,7 +359,7 @@ export interface SaveStockReconciliationInput {
   month: number;
   year: number;
   notes?: string;
-  lines: { itemId: number; physicalQty: number; note?: string }[];
+  lines: { itemId: number; physicalQty: number; reviewedSystemQty?: number; note?: string }[];
 }
 
 export type MaterialRequestStatus = "PENDING" | "PROSES" | "SELESAI";
