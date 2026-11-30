@@ -8,6 +8,10 @@ import { useApiData } from '@/shared/lib/use-api-data';
 import { formatTanggal } from '@/domains/ppic/data/dokubah';
 import { fetchPermintaanList } from '@/domains/ppic/data/pembelian';
 import { lihatPermintaanPath } from '@/domains/purchasing/data/pembelian';
+import { listPurchaseOrders } from '@/domains/purchasing/api';
+import type { PurchaseOrder } from '@/domains/purchasing/types';
+import { fetchAllPages } from '@/shared/lib/fetch-all';
+import { mapConcurrent } from '@/shared/lib/map-concurrent';
 import StatusBadge, { type BadgeTone } from '@/shared/components/StatusBadge';
 import type { ApprovalStatus } from '@/domains/ppic/types';
 
@@ -20,13 +24,25 @@ const STATUS_TONE: Record<ApprovalStatus, BadgeTone> = {
 };
 
 export default function RekapPembelian() {
-  return <RekapPembelianReport />;
+  return <RekapPembelianReport showKedatangan />;
+}
+
+// Kedatangan dihitung dari status PO: semua PO aktif harus RECEIVED.
+function kedatangan(pos: PurchaseOrder[] | undefined) {
+  if (!pos) return { label: '-', tone: 'gray' as BadgeTone };
+  const aktif = pos.filter((po) => po.status !== 'CANCELLED');
+  if (aktif.length === 0) return { label: 'Belum dipesan', tone: 'gray' as BadgeTone };
+  return aktif.every((po) => po.status === 'RECEIVED')
+    ? { label: 'Sudah datang semua', tone: 'green' as BadgeTone }
+    : { label: 'Belum datang semua', tone: 'amber' as BadgeTone };
 }
 
 export function RekapPembelianReport({
   lihatPath = lihatPermintaanPath,
+  showKedatangan = false,
 }: {
   lihatPath?: (id: number | string) => string;
+  showKedatangan?: boolean;
 }) {
   const [searchQuery, setSearchQuery] = useState('');
   const filterKey = searchQuery.trim();
@@ -40,6 +56,20 @@ export function RekapPembelianReport({
   );
   const filteredData = result?.rows ?? [];
   const total = result?.total ?? 0;
+
+  const idKey = filteredData.map((item) => item.id).join(',');
+  const { data: kedatanganMap } = useApiData(
+    async () => {
+      if (!showKedatangan || filteredData.length === 0) return new Map<number, PurchaseOrder[]>();
+      const entries = await mapConcurrent(filteredData, 4, async (item) => {
+        const pos = await fetchAllPages((p, pageSize) => listPurchaseOrders({ page: p, pageSize, approvalRequestId: item.id }));
+        return [item.id, pos] as const;
+      });
+      return new Map(entries);
+    },
+    showKedatangan ? `${filterKey}|${page}|${idKey}` : 'off',
+    'Gagal memuat status kedatangan.',
+  );
 
   return (
     <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 pb-10">
@@ -66,12 +96,13 @@ export function RekapPembelianReport({
 
         {/* Tabel */}
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[52rem] table-fixed text-left text-sm whitespace-nowrap">
+          <table className={`w-full ${showKedatangan ? 'min-w-[60rem]' : 'min-w-[52rem]'} table-fixed text-left text-sm whitespace-nowrap`}>
             <colgroup>
               <col className="w-16" />
               <col className="w-[20%]" />
               <col className="w-[26%]" />
               <col className="w-[26%]" />
+              {showKedatangan && <col className="w-[16%]" />}
               <col />
             </colgroup>
             <thead className="bg-gray-50/80 text-gray-600 font-semibold border-b border-gray-100">
@@ -80,6 +111,7 @@ export function RekapPembelianReport({
                 <th scope="col" className="px-6 py-4">Tanggal</th>
                 <th scope="col" className="px-6 py-4">Permintaan</th>
                 <th scope="col" className="px-6 py-4">Status</th>
+                {showKedatangan && <th scope="col" className="px-6 py-4">Kedatangan</th>}
                 <th scope="col" className="px-6 py-4">Aksi</th>
               </tr>
             </thead>
@@ -92,6 +124,10 @@ export function RekapPembelianReport({
                   <td className="px-6 py-4">
                     <StatusBadge tone={STATUS_TONE[item.statusApi]}>{item.status}</StatusBadge>
                   </td>
+                  {showKedatangan && (() => {
+                    const status = kedatangan(kedatanganMap?.get(item.id));
+                    return <td className="px-6 py-4"><StatusBadge tone={status.tone}>{status.label}</StatusBadge></td>;
+                  })()}
                   <td className="px-6 py-4">
                     <Link
                       href={lihatPath(item.id)}
@@ -104,14 +140,14 @@ export function RekapPembelianReport({
               ))}
               {(loading || error) && (
                 <tr>
-                  <td colSpan={5} className={`px-6 py-10 text-center ${error ? 'text-red-500' : 'text-gray-400 italic'}`}>
+                  <td colSpan={showKedatangan ? 6 : 5} className={`px-6 py-10 text-center ${error ? 'text-red-500' : 'text-gray-400 italic'}`}>
                     {error || 'Memuat data...'}
                   </td>
                 </tr>
               )}
               {!loading && !error && filteredData.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-6 py-10 text-center text-gray-400 italic">
+                  <td colSpan={showKedatangan ? 6 : 5} className="px-6 py-10 text-center text-gray-400 italic">
                     Data tidak ditemukan.
                   </td>
                 </tr>
