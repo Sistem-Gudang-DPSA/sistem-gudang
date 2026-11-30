@@ -6,6 +6,8 @@ import { Search, Plus } from 'lucide-react';
 import { createLocation, deleteLocation, importLocationData, listLocations, updateLocation } from '../api';
 import { useClampPage } from '@/shared/lib/use-page';
 import Pagination from '@/shared/components/Pagination';
+import RowActions from '@/shared/components/RowActions';
+import ActionIcon from '@/shared/components/ActionIcon';
 import Modal from '@/shared/components/Modal';
 import SortableTh, { useSort } from '@/shared/components/SortableTh';
 import { useBatchEdit } from '@/shared/components/EditModeBar';
@@ -341,18 +343,7 @@ export function DataLokasi({
                       <td className="px-4 py-4 text-gray-600"><BarangLokasi location={item} /></td>
                       <td className="px-4 py-4 text-center text-gray-600 whitespace-nowrap">
                         <div className="flex flex-wrap items-center justify-center gap-2">
-                          {canUpdate && !isEditing && (
-                            <button
-                              type="button"
-                              aria-label={`Edit lokasi ${item.code}`}
-                              disabled={editingId !== null || edit.saving}
-                              onClick={() => { edit.cancel(); setEditingId(item.id); }}
-                              className="px-3 py-1 bg-blue-50 text-blue-600 font-bold rounded-lg text-xs hover:bg-blue-100 border border-blue-100 disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                              Edit
-                            </button>
-                          )}
-                          {isEditing && (
+                          {isEditing ? (
                             <>
                               <button
                                 type="button"
@@ -371,15 +362,11 @@ export function DataLokasi({
                                 Batal
                               </button>
                             </>
-                          )}
-                          {isSuperadmin && canDelete && (
-                            <button
-                              disabled={editingId !== null || edit.saving}
-                              onClick={() => handleHapus(item.id)}
-                              className="px-3 py-1 bg-red-50 text-red-600 font-bold rounded-lg text-xs hover:bg-red-100 transition-all border border-red-100 disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                              Hapus
-                            </button>
+                          ) : (
+                            <RowActions label={`Aksi lokasi ${item.code}`} items={[
+                              { key: 'edit', label: `Edit lokasi ${item.code}`, icon: <ActionIcon action="edit" />, onClick: () => { edit.cancel(); setEditingId(item.id); }, disabled: editingId !== null || edit.saving, hidden: !canUpdate },
+                              { key: 'delete', label: `Hapus lokasi ${item.code}`, icon: <ActionIcon action="delete" />, onClick: () => handleHapus(item.id), danger: true, disabled: editingId !== null || edit.saving, hidden: !(isSuperadmin && canDelete) },
+                            ]} />
                           )}
                         </div>
                       </td>

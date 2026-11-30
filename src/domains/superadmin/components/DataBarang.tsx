@@ -7,7 +7,7 @@ import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { useAuthUser, useCan } from '@/domains/auth/user-context';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { Images, Trash2, Edit2, Truck } from 'lucide-react';
+import { Images, Trash2, Truck } from 'lucide-react';
 import { adjustItemStock, assignItemLocation, deleteItem, updateItem } from '@/domains/inventory/api';
 import type { ItemListRow, UpdateItemInput } from '@/domains/inventory/types';
 import { ApiError } from '@/shared/lib/api-client';
@@ -27,6 +27,8 @@ import { totalStockValue } from '@/domains/inventory/components/data-barang/dumm
 import DataBarangToolbar, { FilterToggle } from '@/domains/inventory/components/data-barang/DataBarangToolbar';
 import { useBulkSupplierAction, type SupplierMappingResult } from '@/domains/inventory/components/data-barang/useBulkSupplierAction';
 import ActionMenu from '@/shared/components/ActionMenu';
+import RowActions from '@/shared/components/RowActions';
+import ActionIcon from '@/shared/components/ActionIcon';
 import AdjustStokModal from '@/domains/inventory/components/data-barang/modals/AdjustStokModal';
 import { MasterData, mstrDataTemplateExample, mstrDataTemplateHeaders, type MasterDataImportRow, MAX_IMPORT_ROWS } from '@/domains/inventory/components/data-barang/modals/ImportMasterData';
 
@@ -289,24 +291,11 @@ export default function DataBarangGudang() {
   ];
 
   const renderRowActions = (item: ItemListRow) => (
-    <div className="flex items-center justify-center gap-2">
-      {canAdjust && <button
-        onClick={() => openStockModal(item)}
-        className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-blue-50 text-blue-600 text-xs font-bold rounded-lg hover:bg-blue-100 transition-all duration-200 opacity-90 group-hover:opacity-100"
-        title="Sesuaikan stok"
-      >
-        <Edit2 className="w-3.5 h-3.5" strokeWidth={2.5} />
-        Stok
-      </button>}
-      {canDelete && (
-        <button
-          onClick={() => handleHapus(item)}
-          className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-red-50 text-red-600 text-xs font-bold rounded-lg hover:bg-red-100 transition-all duration-200 opacity-90 group-hover:opacity-100"
-          title="Hapus barang (dobel/salah input)"
-        >
-          <Trash2 className="w-3.5 h-3.5" strokeWidth={2.5} />
-        </button>
-      )}
+    <div className="flex items-center justify-center">
+      <RowActions label={`Aksi barang ${item.name}`} items={[
+        { key: 'stock', label: 'Sesuaikan stok', icon: <ActionIcon action="stock" />, onClick: () => openStockModal(item), hidden: !canAdjust },
+        { key: 'delete', label: 'Hapus barang', icon: <ActionIcon action="delete" />, onClick: () => handleHapus(item), danger: true, hidden: !canDelete },
+      ]} />
     </div>
   );
 

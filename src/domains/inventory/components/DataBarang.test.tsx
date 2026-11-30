@@ -1,6 +1,6 @@
 import { AuthUserProvider } from '@/domains/auth/user-context';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import { installFakeApi, paged, fail } from '@/test/fake-api';
 import DataBarang from './DataBarang';
 
@@ -27,6 +27,10 @@ async function ready(api: ReturnType<typeof installFakeApi>) {
   await waitFor(() => expect(api.calls('GET /api/v1/locations').length).toBeGreaterThan(0));
   await waitFor(() => expect(api.calls('GET /api/v1/suppliers').length).toBeGreaterThan(0));
 }
+const openRowMenu = (name: string) => {
+  fireEvent.click(screen.getByRole('button', { name: `Aksi barang ${name}` }));
+  return screen.getByRole('menu', { name: `Aksi barang ${name}` });
+};
 
 describe('DataBarang list', () => {
   it('hides supplier cells while keeping location codes and supplier filter options', async () => {
@@ -140,7 +144,7 @@ describe('DataBarang assign location', () => {
     const api = setup();
     await ready(api);
     expect(screen.getAllByText('Tambah Lokasi').length).toBe(1);
-    expect(screen.getAllByText('Edit Lokasi').length).toBeGreaterThan(0);
+    expect(within(openRowMenu('Barang 1')).getByRole('menuitem', { name: 'Edit Lokasi' })).not.toBeNull();
   });
 
   it('PUTs assign-location with the picked location only', async () => {
@@ -206,7 +210,7 @@ describe('DataBarang QR labels', () => {
   it('prints a single label from the row button', async () => {
     const api = setup();
     await ready(api);
-    fireEvent.click(screen.getByTitle('Cetak label QR'));
+    fireEvent.click(within(openRowMenu('Barang 1')).getByRole('menuitem', { name: 'Cetak Label QR' }));
     fireEvent.click(screen.getByRole('button', { name: 'Cetak 1 label' }));
     const frame = await labelFrame();
     expect(frame.srcdoc).toContain('<svg');
@@ -216,7 +220,7 @@ describe('DataBarang QR labels', () => {
   it('mencetak beberapa label untuk barang yang sama sesuai jumlah yang diisi', async () => {
     const api = setup();
     await ready(api);
-    fireEvent.click(screen.getByTitle('Cetak label QR'));
+    fireEvent.click(within(openRowMenu('Barang 1')).getByRole('menuitem', { name: 'Cetak Label QR' }));
     fireEvent.change(screen.getByLabelText('Jumlah label per barang'), { target: { value: '5' } });
     expect(screen.getByText(/1 barang × 5 = 5 label/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Cetak 5 label' }));
@@ -229,7 +233,7 @@ describe('DataBarang QR labels', () => {
     vi.spyOn(HTMLIFrameElement.prototype, 'contentWindow', 'get').mockReturnValue(null);
     const api = setup();
     await ready(api);
-    fireEvent.click(screen.getByTitle('Cetak label QR'));
+    fireEvent.click(within(openRowMenu('Barang 1')).getByRole('menuitem', { name: 'Cetak Label QR' }));
     fireEvent.click(screen.getByRole('button', { name: 'Cetak 1 label' }));
     expect(await screen.findByText(/Dokumen cetak tidak dapat dibuka/)).not.toBeNull();
     expect(document.querySelector('iframe[title="Cetak label barang"]')).toBeNull();

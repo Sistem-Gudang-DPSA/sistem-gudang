@@ -20,12 +20,22 @@ async function renderAs(isSuperadmin: boolean) {
   await screen.findByText('A.1.1');
 }
 
+// Superadmin dengan 2 aksi memakai menu titik tiga; satu aksi tampil langsung.
+function rowAction(code: string, label: string) {
+  const direct = screen.queryByRole('button', { name: label });
+  if (direct) return direct;
+  const trigger = `Aksi lokasi ${code}`;
+  if (screen.queryByRole('menu', { name: trigger })) fireEvent.click(screen.getByRole('button', { name: trigger }));
+  fireEvent.click(screen.getByRole('button', { name: trigger }));
+  return screen.getByRole('menuitem', { name: label });
+}
+const clickEdit = (code: string) => fireEvent.click(rowAction(code, `Edit lokasi ${code}`));
+
 describe('DataLokasi: mode edit di kolom Aksi', () => {
   it('menampilkan tombol Edit di baris dan Simpan/Batal setelah masuk mode edit', async () => {
     await renderAs(true);
     expect(screen.queryByText('Mode Edit')).toBeNull();
-    const edit = screen.getByRole('button', { name: 'Edit lokasi A.1.1' });
-    fireEvent.click(edit);
+    clickEdit('A.1.1');
     expect(screen.getByLabelText('Nama rak A.1.1')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Simpan' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Batal' })).toBeTruthy();
@@ -36,13 +46,14 @@ describe('DataLokasi: import dan hapus hanya Superadmin', () => {
   it('menampilkan Import Excel dan Hapus untuk Superadmin', async () => {
     await renderAs(true);
     expect(screen.getByRole('button', { name: /Import Excel/ })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Hapus' })).toBeTruthy();
+    expect(rowAction('A.1.1', 'Hapus lokasi A.1.1')).toBeTruthy();
   });
 
   it('menyembunyikan Import Excel dan Hapus untuk role lain walau punya permission lokasi', async () => {
     await renderAs(false);
     expect(screen.queryByRole('button', { name: /Import Excel/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Hapus' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Hapus lokasi/ })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: /Hapus lokasi/ })).toBeNull();
     // Aksi lain yang memang untuk Gudang tetap ada.
     expect(screen.getByRole('button', { name: 'Batch' })).toBeTruthy();
   });
@@ -66,15 +77,15 @@ for (const [division, Component] of [['Gudang', DataLokasi], ['Superadmin', Data
 
     it('hanya membuka baris pilihan dan Batal mengembalikan nilai awal', async () => {
       const api = await setup();
-      fireEvent.click(screen.getByRole('button', { name: 'Edit lokasi A.1.1' }));
+      clickEdit('A.1.1');
       expect(screen.queryByLabelText('Nama rak B.2.3')).toBeNull();
       expect(screen.getAllByRole('button', { name: 'Simpan' })).toHaveLength(1);
-      expect(screen.getByRole('button', { name: 'Edit lokasi B.2.3' }).hasAttribute('disabled')).toBe(true);
+      expect(rowAction('B.2.3', 'Edit lokasi B.2.3').hasAttribute('disabled')).toBe(true);
       fireEvent.change(screen.getByLabelText('Nama rak A.1.1'), { target: { value: 'C' } });
       fireEvent.click(screen.getByRole('button', { name: 'Batal' }));
       expect(screen.queryByLabelText('Nama rak A.1.1')).toBeNull();
-      expect(screen.getByRole('button', { name: 'Edit lokasi A.1.1' })).toBeTruthy();
-      fireEvent.click(screen.getByRole('button', { name: 'Edit lokasi B.2.3' }));
+      expect(rowAction('A.1.1', 'Edit lokasi A.1.1')).toBeTruthy();
+      clickEdit('B.2.3');
       expect(screen.getByLabelText('Nama rak B.2.3')).toBeTruthy();
       expect(screen.queryByLabelText('Nama rak A.1.1')).toBeNull();
       expect(api.calls('PUT /api/v1/locations/1')).toHaveLength(0);
@@ -82,7 +93,7 @@ for (const [division, Component] of [['Gudang', DataLokasi], ['Superadmin', Data
 
     it('menyimpan hanya lokasi pilihan, termasuk mengosongkan keterangan, lalu menutup edit', async () => {
       const api = await setup();
-      fireEvent.click(screen.getByRole('button', { name: 'Edit lokasi A.1.1' }));
+      clickEdit('A.1.1');
       fireEvent.change(screen.getByLabelText('Nama rak A.1.1'), { target: { value: 'c' } });
       fireEvent.change(screen.getByLabelText('Keterangan A.1.1'), { target: { value: '   ' } });
       fireEvent.click(screen.getByRole('button', { name: 'Simpan' }));
@@ -93,7 +104,7 @@ for (const [division, Component] of [['Gudang', DataLokasi], ['Superadmin', Data
 
     it('menolak format rak tidak valid tanpa mengirim perubahan', async () => {
       const api = await setup();
-      fireEvent.click(screen.getByRole('button', { name: 'Edit lokasi A.1.1' }));
+      clickEdit('A.1.1');
       fireEvent.change(screen.getByLabelText('Nomer rak A.1.1'), { target: { value: '0.01' } });
       fireEvent.click(screen.getByRole('button', { name: 'Simpan' }));
       await screen.findByText(/Nama rak harus berupa huruf/);
@@ -103,7 +114,7 @@ for (const [division, Component] of [['Gudang', DataLokasi], ['Superadmin', Data
 
     it('mempertahankan input dan menampilkan kegagalan dari server', async () => {
       await setup(fail(409, 'Kode lokasi sudah digunakan.'));
-      fireEvent.click(screen.getByRole('button', { name: 'Edit lokasi A.1.1' }));
+      clickEdit('A.1.1');
       fireEvent.change(screen.getByLabelText('Nama rak A.1.1'), { target: { value: 'B' } });
       fireEvent.click(screen.getByRole('button', { name: 'Simpan' }));
       await screen.findByText('Kode lokasi sudah digunakan.');
@@ -112,7 +123,7 @@ for (const [division, Component] of [['Gudang', DataLokasi], ['Superadmin', Data
 
     it('meminta konfirmasi sebelum pencarian membuang edit', async () => {
       await setup();
-      fireEvent.click(screen.getByRole('button', { name: 'Edit lokasi A.1.1' }));
+      clickEdit('A.1.1');
       fireEvent.change(screen.getByLabelText('Nama rak A.1.1'), { target: { value: 'C' } });
       fireEvent.change(screen.getByPlaceholderText('Cari...'), { target: { value: 'B' } });
       expect(screen.getByRole('dialog')).toBeTruthy();
