@@ -19,11 +19,12 @@ it('PPIC sees incoming requests with review links and its own new-request action
   render(withUser(<Inbox />, ['purchase-request.approve', 'purchase-request.create']));
   expect(await screen.findByText('Menunggu PPIC')).not.toBeNull();
   expect(screen.getByText('imel')).not.toBeNull();
-  expect(screen.getByRole('link', { name: 'Tinjau Permintaan' }).getAttribute('href')).toBe('/dashboard/ppic/transaksi/permintaan-pembelian/7');
+  fireEvent.click(screen.getByRole('button', { name: 'Aksi permintaan 7' }));
+  expect(screen.getByRole('menuitem', { name: 'Tinjau Permintaan' }).getAttribute('href')).toBe('/dashboard/ppic/transaksi/permintaan-pembelian/7');
   expect(screen.getByRole('link', { name: 'Ajukan Permintaan Pembelian' }).getAttribute('href')).toBe('/dashboard/ppic/transaksi/permintaan-pembelian/tambah');
-  expect(screen.queryByRole('link', { name: 'Edit' })).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Batalkan' })).toBeNull();
-  expect(screen.getByRole('button', { name: 'Cetak' })).not.toBeNull();
+  expect(screen.queryByRole('menuitem', { name: 'Edit' })).toBeNull();
+  expect(screen.queryByRole('menuitem', { name: 'Batalkan' })).toBeNull();
+  expect(screen.getByRole('menuitem', { name: 'Cetak' })).not.toBeNull();
 });
 
 it('PPIC create URL membuka form dengan identitas terisi dari akun', () => {
