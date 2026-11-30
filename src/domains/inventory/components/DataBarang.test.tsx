@@ -136,14 +136,14 @@ describe('DataBarang assign location', () => {
   async function openAssign(api: ReturnType<typeof installFakeApi>) {
     await ready(api);
     await screen.findByText('A01');
-    fireEvent.click(screen.getByText('Tambah Lokasi'));
+    fireEvent.click(screen.getByRole('button', { name: 'Tambah Lokasi' }));
     await screen.findByText(/TAMBAH LOKASI/);
   }
 
   it('only offers Tambah Lokasi for items without location', async () => {
     const api = setup();
     await ready(api);
-    expect(screen.getAllByText('Tambah Lokasi').length).toBe(1);
+    expect(screen.getAllByRole('button', { name: 'Tambah Lokasi' })).toHaveLength(1);
     expect(within(openRowMenu('Barang 1')).getByRole('menuitem', { name: 'Edit Lokasi' })).not.toBeNull();
   });
 
@@ -265,17 +265,17 @@ describe('permissions', () => {
 
   it('hides assign-location from a view-only user', async () => {
     await open(who([]));
-    expect(screen.queryByText('Tambah Lokasi')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Tambah Lokasi' })).toBeNull();
   });
 
   it('shows assign-location with item.assign-location', async () => {
     await open(who(['item.assign-location']));
-    expect(screen.getByText('Tambah Lokasi')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Tambah Lokasi' })).not.toBeNull();
   });
 
   it('shows assign-location to a superadmin', async () => {
     await open(who([], true));
-    expect(screen.getByText('Tambah Lokasi')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Tambah Lokasi' })).not.toBeNull();
   });
 
   // Stock is adjusted from its own sidebar menu, so Data Barang has no Stok button.
