@@ -113,7 +113,8 @@ describe('DaftarPermintaanPembelian', () => {
     render(withUser(<DaftarPermintaanPembelianReview />, ['purchase-request.create']));
     const tambah = await screen.findByRole('link', { name: 'Ajukan Permintaan Pembelian' });
     expect(tambah.getAttribute('href')).toBe('/dashboard/ppic/transaksi/permintaan-pembelian/tambah');
-    expect(screen.getByRole('link', { name: 'Tinjau Permintaan' })).not.toBeNull();
+    const menu = await openActions();
+    expect(within(menu).getByRole('menuitem', { name: 'Tinjau Permintaan' })).not.toBeNull();
   });
 
   it('menyembunyikan tombol pengajuan PPIC tanpa permission create', async () => {

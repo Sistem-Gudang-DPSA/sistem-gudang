@@ -21,7 +21,7 @@ it('PPIC sees incoming requests with review links and its own new-request action
   expect(screen.getByText('imel')).not.toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Aksi permintaan 7' }));
   expect(screen.getByRole('menuitem', { name: 'Tinjau Permintaan' }).getAttribute('href')).toBe('/dashboard/ppic/transaksi/permintaan-pembelian/7');
-  expect(screen.queryByRole('link', { name: 'Ajukan Permintaan Pembelian' })).toBeNull();
+  expect(screen.getByRole('link', { name: 'Ajukan Permintaan Pembelian' }).getAttribute('href')).toBe('/dashboard/ppic/transaksi/permintaan-pembelian/tambah');
   expect(screen.queryByRole('menuitem', { name: 'Edit' })).toBeNull();
   expect(screen.queryByRole('menuitem', { name: 'Batalkan' })).toBeNull();
   expect(screen.getByRole('menuitem', { name: 'Cetak' })).not.toBeNull();
