@@ -1,6 +1,6 @@
 "use client";
 
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useCan } from '@/domains/auth/user-context';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -8,6 +8,7 @@ import { ArrowLeft } from 'lucide-react';
 import { formatAngka, formatTanggal } from '@/domains/ppic/data/dokubah';
 import { AKSI_LABEL, fetchPermintaan, rekap_pembelian_path, revisiPath, type PermintaanPembelian } from '@/domains/ppic/data/pembelian';
 import { useApiData } from '@/shared/lib/use-api-data';
+import { getPurchaseRequestMapping } from '@/domains/purchasing/api';
 import StatusBadge, { type BadgeTone } from '@/shared/components/StatusBadge';
 import type { ApprovalStatus } from '@/domains/ppic/types';
 
@@ -51,7 +52,37 @@ function Lampiran({ label, file }: { label: string; file?: string }) {
 export default function PermintaanPembelianPPIC({ backPath = rekap_pembelian_path, title = 'Permintaan Pembelian', actions, sections, detailBarang, showApprovalHistory = true }: { backPath?: string; title?: string; actions?: (permintaan: PermintaanPembelian, reload: () => void) => React.ReactNode; sections?: (permintaan: PermintaanPembelian) => React.ReactNode; detailBarang?: (permintaan: PermintaanPembelian) => React.ReactNode; showApprovalHistory?: boolean }) {
   const { id } = useParams<{ id: string }>();
   const canResubmit = useCan('purchase-request.create');
+  const canSeeRealisasi = useCan('purchase-request.approve');
   const { data: permintaan, loading, error, reload } = useApiData(() => fetchPermintaan(id), id, 'Gagal memuat permintaan pembelian.');
+  const { data: mapping, reload: reloadMapping } = useApiData(
+    () => canSeeRealisasi ? getPurchaseRequestMapping(id) : Promise.resolve(null),
+    `mapping|${id}|${canSeeRealisasi}`,
+    'Gagal memuat qty realisasi.',
+  );
+
+  // Detail ikut menyegarkan diri saat Purchasing mengubah PO atau status.
+  const reloadRef = useRef(reload);
+  const reloadMappingRef = useRef(reloadMapping);
+  useEffect(() => {
+    reloadRef.current = reload;
+    reloadMappingRef.current = reloadMapping;
+  });
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === 'visible') {
+        reloadRef.current();
+        reloadMappingRef.current();
+      }
+    };
+    const timer = window.setInterval(refresh, 15000);
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, []);
 
   const header = (status?: { api: ApprovalStatus; label: string }) => (
     <div className="flex flex-wrap items-center gap-3 mb-6">
@@ -101,6 +132,7 @@ export default function PermintaanPembelianPPIC({ backPath = rekap_pembelian_pat
                 <th scope="col" className={`${cellClass} w-14`}>No.</th>
                 <th scope="col" className={`${cellClass} text-center`}>Nama Barang</th>
                 <th scope="col" className={`${cellClass} text-center`}>QTY</th>
+                {canSeeRealisasi && <th scope="col" className={`${cellClass} text-center`}>Qty Realisasi</th>}
                 <th scope="col" className={`${cellClass} text-center`}>Satuan</th>
                 <th scope="col" className={`${cellClass} text-center`}>Proyek</th>
                 <th scope="col" className={`${cellClass} text-center`}>No SPK</th>
@@ -112,6 +144,7 @@ export default function PermintaanPembelianPPIC({ backPath = rekap_pembelian_pat
                   <td className={cellClass}>{index + 1}.</td>
                   <td className={`${cellClass} font-semibold text-gray-900`}>{b.namaBarang}</td>
                   <td className={`${cellClass} text-center`}>{formatAngka(b.qty)}</td>
+                  {canSeeRealisasi && <td className={`${cellClass} text-center`}>{mapping ? formatAngka(mapping.lines.find((line) => line.lineIndex === index)?.mappedQty ?? 0) : '-'}</td>}
                   <td className={`${cellClass} text-center`}>{b.satuan}</td>
                   <td className={`${cellClass} text-center`}>{b.proyek}</td>
                   <td className={`${cellClass} text-center`}>{b.noSpk || '-'}</td>
@@ -119,7 +152,7 @@ export default function PermintaanPembelianPPIC({ backPath = rekap_pembelian_pat
               ))}
               {permintaan.barang.length === 0 && (
                 <tr>
-                  <td colSpan={6} className={`${cellClass} px-6 py-10 text-center text-gray-400 italic`}>
+                  <td colSpan={canSeeRealisasi ? 7 : 6} className={`${cellClass} px-6 py-10 text-center text-gray-400 italic`}>
                     Belum ada barang pada permintaan ini.
                   </td>
                 </tr>
