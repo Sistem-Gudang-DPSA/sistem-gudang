@@ -240,7 +240,7 @@ export function DaftarPermintaanPembelian({ basePath = permintaan_pembelian_path
                   <td className="px-4 py-4 text-center">
                     <div className="flex justify-center">
                       <BatalkanPermintaan id={item.id} onDone={reload} renderTrigger={(openCancel) => (
-                        <ActionMenu label={`Aksi permintaan ${item.id}`} iconOnly items={[
+                        <ActionMenu label={`Aksi permintaan ${item.id}`} iconOnly showItemLabels items={[
                           { key: 'edit', label: 'Edit', href: `${basePath}/${item.id}/edit`, icon: <ActionIcon action="edit" />, hidden: !canEditRequest(item) },
                           { key: 'cancel', label: 'Batalkan', onClick: openCancel, icon: <ActionIcon action="cancel" />, danger: true, hidden: !canEditRequest(item) },
                           { key: 'detail', label: reviewMode ? 'Tinjau Permintaan' : 'Detail', ...(reviewMode ? { href: `${permintaan_pembelian_path}/${item.id}` } : { onClick: () => setDetail(item) }), icon: <ActionIcon action="detail" /> },

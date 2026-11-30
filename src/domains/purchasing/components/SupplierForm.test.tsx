@@ -25,7 +25,10 @@ for (const [division, Page] of [['Purchasing', Purchasing], ['Superadmin', Super
       fireEvent.click(trigger);
       const actions = screen.getAllByRole('menuitem');
       expect(actions.map((action) => action.getAttribute('aria-label'))).toEqual(labels);
-      for (const action of actions) expect(action.querySelector('svg')).not.toBeNull();
+      for (const [index, action] of actions.entries()) {
+        expect(action.querySelector('svg')).not.toBeNull();
+        expect(action.textContent).toBe(labels[index]);
+      }
       expect(screen.getByRole('menuitem', { name: 'Detail Barang' }).querySelector('.lucide-eye.text-blue-600')).not.toBeNull();
       if (labels.includes('Edit')) expect(screen.getByRole('menuitem', { name: 'Edit' }).querySelector('.lucide-pencil.text-amber-600')).not.toBeNull();
       const base = division.toLowerCase();
