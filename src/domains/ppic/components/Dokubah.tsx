@@ -4,7 +4,7 @@ import { escapeHtml } from '@/shared/lib/escape-html';
 import React, { useState } from 'react';
 import { useCan } from '@/domains/auth/user-context';
 import Link from 'next/link';
-import { Search, Funnel, Plus, Eye, CircleCheck, CircleX, Clock, FilePen, Edit2 } from 'lucide-react';
+import { Search, Funnel, Plus, CircleCheck, CircleX, Clock, FilePen } from 'lucide-react';
 import {
   buat_dokubah_path,
   editMaterialPath,
@@ -14,6 +14,8 @@ import {
 } from '@/domains/ppic/data/dokubah';
 import { listDokubah, statusToApi } from '@/domains/ppic/api';
 import Pagination from '@/shared/components/Pagination';
+import RowActions from '@/shared/components/RowActions';
+import ActionIcon from '@/shared/components/ActionIcon';
 import { useApiData } from '@/shared/lib/use-api-data';
 import { ExportExcellButton, PrintPdfButton } from '@/shared/components/Tombol';
 import { cetakHtml } from '@/shared/lib/print-html';
@@ -288,35 +290,17 @@ export default function DokubahPPIC() {
                   <td className={cellClass}>{getStatusBadge(item.status)}</td>
                   {item.status === 'Approved' && (
                     <td className={`${cellClass} text-center`}>
-                    <Link
-                      href={viewDokubahPath(item.id)}
-                      className="flex-1 lg:flex-none flex items-center justify-center gap-2 text-blue-600 hover:text-blue-800 font-medium text-xs bg-blue-50 hover:bg-blue-100 px-2.5 py-1.5 rounded border border-blue-200 transition-colors"
-                    >
-                      <Eye className="w-3.5 h-3.5" />
-                      View
-                    </Link>
-                  </td>
+                      <RowActions label={`Aksi dokumen ${item.id}`} items={[
+                        { key: 'view', label: 'View', href: viewDokubahPath(item.id), icon: <ActionIcon action="detail" /> },
+                      ]} />
+                    </td>
                   )}
                   {item.status !== 'Approved' && (
                     <td className={`${cellClass} text-center`}>
-                      <span className="flex flex-col sm:flex-row items-center justify-center gap-2">
-                        {canUpdate && (
-                          <Link
-                            href={`${editMaterialPath(item.id)}?from=dokubah`}
-                            className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-[#FF8A00]/10 text-[#FF8A00] text-xs font-bold rounded-lg hover:bg-[#FF8A00]/20 transition-all duration-200 opacity-90 group-hover:opacity-100"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" strokeWidth={2.5}/>
-                              Edit
-                          </Link>
-                        )}
-                        <Link
-                          href={viewDokubahPath(item.id)}
-                          className="flex-1 lg:flex-none flex items-center justify-center gap-2 text-blue-600 hover:text-blue-800 font-medium text-xs bg-blue-50 hover:bg-blue-100 px-2.5 py-1.5 rounded border border-blue-200 transition-colors"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                          View
-                        </Link>
-                      </span>
+                      <RowActions label={`Aksi dokumen ${item.id}`} items={[
+                        { key: 'edit', label: 'Edit', href: `${editMaterialPath(item.id)}?from=dokubah`, icon: <ActionIcon action="edit" />, hidden: !canUpdate },
+                        { key: 'view', label: 'View', href: viewDokubahPath(item.id), icon: <ActionIcon action="detail" /> },
+                      ]} />
                     </td>
                   )}
                   <td className={`${lastCellClass} text-center`}>

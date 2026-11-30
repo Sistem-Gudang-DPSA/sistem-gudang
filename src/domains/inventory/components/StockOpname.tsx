@@ -1,8 +1,7 @@
 "use client";
 
 import React, { useState } from 'react';
-import { Search, Plus, Eye, Filter, Pencil } from 'lucide-react';
-import Link from 'next/link';
+import { Search, Plus, Filter } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { gudangBasePath } from '../base-path';
 import { getStockOpname, listStockOpname, openStockOpname, submitStockOpname } from '@/domains/inventory/api';
@@ -19,6 +18,8 @@ import SelectAllCheckbox from '@/shared/components/SelectAllCheckbox';
 import TableFooter from '@/shared/components/TableFooter';
 import SelectionBanner from '@/shared/components/SelectionBanner';
 import Modal from '@/shared/components/Modal';
+import RowActions from '@/shared/components/RowActions';
+import ActionIcon from '@/shared/components/ActionIcon';
 import { ExportExcellButton } from '@/shared/components/Tombol';
 import { useCan } from '@/domains/auth/user-context';
 
@@ -203,13 +204,11 @@ export function StockOpnameList({ basePath, mode }: Props) {
                   <td className="px-6 py-3">{item.status ? STATUS_LABEL[item.status] : '-'}</td>
                   <td className="px-6 py-3">{item.progress ? `${item.progress.filled} / ${item.progress.total}` : '-'}</td>
                   <td className="px-6 py-3 text-center">
-                    <div className="flex items-center justify-center gap-2">
-                      <Link href={actionHref(item.id, item.status)} className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-blue-50 text-blue-600 font-bold rounded-lg text-xs hover:bg-blue-100 transition-all">
-                        {mode === 'gudang' && item.status === 'OPEN' ? <><Pencil className="h-3.5 w-3.5" />Isi Opname</> : <><Eye className="h-3.5 w-3.5" />Detail</>}
-                      </Link>
-                      {mode === 'ppic' && canOpen && item.status === 'OPEN' && (
-                        <button type="button" onClick={() => { setCloseError(''); setClosingRow(item); }} className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-orange-50 text-orange-700 font-bold rounded-lg text-xs hover:bg-orange-100">Tutup Sesi</button>
-                      )}
+                    <div className="flex items-center justify-center">
+                      <RowActions label={`Aksi stok opname ${item.id}`} items={[
+                        { key: 'detail', label: mode === 'gudang' && item.status === 'OPEN' ? 'Isi Opname' : 'Detail', href: actionHref(item.id, item.status), icon: <ActionIcon action={mode === 'gudang' && item.status === 'OPEN' ? 'edit' : 'detail'} /> },
+                        { key: 'close', label: 'Tutup Sesi', icon: <ActionIcon action="close" />, onClick: () => { setCloseError(''); setClosingRow(item); }, hidden: !(mode === 'ppic' && canOpen && item.status === 'OPEN') },
+                      ]} />
                     </div>
                   </td>
                 </tr>

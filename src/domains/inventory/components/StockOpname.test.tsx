@@ -69,7 +69,8 @@ describe('StockOpname list', () => {
       'POST /api/v1/stock-opname/1/submit': { ...row(1, 'SUBMITTED') },
     });
     render(withUser(<StockOpnameList basePath="/dashboard/ppic" mode="ppic" />, permissions));
-    fireEvent.click(await screen.findByRole('button', { name: 'Tutup Sesi' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Aksi stok opname 1' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Tutup Sesi' }));
     expect(within(screen.getByRole('dialog')).getByText(/Tutup sesi Stok Opname Maret 2026/)).not.toBeNull();
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Ya, Tutup Sesi' }));
     await waitFor(() => expect(api.calls('POST /api/v1/stock-opname/1/submit')).toHaveLength(1));

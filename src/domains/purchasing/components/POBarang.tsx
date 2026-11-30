@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useRef, useState } from 'react';
-import Link from 'next/link';
 import { Filter, Search } from 'lucide-react';
 import Pagination from '@/shared/components/Pagination';
+import RowActions from '@/shared/components/RowActions';
+import ActionIcon from '@/shared/components/ActionIcon';
 import { downloadCsv } from '@/shared/lib/csv';
 import { useApiData } from '@/shared/lib/use-api-data';
 import { usePage } from '@/shared/lib/use-page';
@@ -210,28 +211,12 @@ export default function POBarang() {
                   </td>
 
                   <td className="px-6 py-4">
-                    <div className="flex flex-col">
-                      <span className="font-bold text-gray-900">
-                        {canView && <Link
-                          href={detailPoPath(item.id)}
-                          className="inline-block px-3 py-1 bg-[#FF8A00] text-white text-xs font-semibold rounded-md hover:bg-orange-600 transition-colors mr-2"
-                        >
-                          Lihat Detail PO
-                        </Link>}
-                        {canUpdate && item.status === 'DRAFT' && <Link
-                          href={editPoPath(item.id)}
-                          aria-label={`Edit ${item.nomorPo}`}
-                          className="inline-block px-3 py-1 bg-blue-50 text-blue-700 text-xs font-semibold rounded-md hover:bg-blue-100 transition-colors mr-2"
-                        >
-                          Edit
-                        </Link>}
-                        {canReview && item.approvalRequestId !== null && <Link
-                          href={lihatPermintaanPoPath(item.approvalRequestId)}
-                          className="inline-block px-3 py-1 bg-[#FF8A00] text-white text-xs font-semibold rounded-md hover:bg-orange-600 transition-colors"
-                        >
-                          Lihat Permintaan
-                        </Link>}
-                      </span>
+                    <div className="flex items-center justify-center">
+                      <RowActions label={`Aksi PO ${item.nomorPo}`} items={[
+                        { key: 'detail', label: 'Lihat Detail PO', href: detailPoPath(item.id), icon: <ActionIcon action="detail" />, hidden: !canView },
+                        { key: 'edit', label: `Edit ${item.nomorPo}`, href: editPoPath(item.id), icon: <ActionIcon action="edit" />, hidden: !(canUpdate && item.status === 'DRAFT') },
+                        { key: 'request', label: 'Lihat Permintaan', href: lihatPermintaanPoPath(item.approvalRequestId ?? 0), icon: <ActionIcon action="detail" />, hidden: !(canReview && item.approvalRequestId !== null) },
+                      ]} />
                     </div>
                   </td>
                 </tr>
