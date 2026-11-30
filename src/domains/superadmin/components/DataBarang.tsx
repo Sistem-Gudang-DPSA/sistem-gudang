@@ -1,35 +1,39 @@
 "use client";
 
+import StockNotificationDetail from '@/domains/inventory/components/data-barang/StockNotificationDetail';
+
+import StokMinimumCell from '@/domains/inventory/components/data-barang/StokMinimumCell';
 import dynamic from 'next/dynamic';
+import { useRouter } from 'next/navigation';
 import { useAuthUser, useCan } from '@/domains/auth/user-context';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
-import { Images, RefreshCw, Trash2, Edit2 } from 'lucide-react';
-import { adjustItemStock, assignItemLocation, bulkRecodeItems, deleteItem, listItems, recodeItem, updateItem } from '@/domains/inventory/api';
+import { Images, Trash2, Truck } from 'lucide-react';
+import { adjustItemStock, assignItemLocation, deleteItem, updateItem } from '@/domains/inventory/api';
 import type { ItemListRow, UpdateItemInput } from '@/domains/inventory/types';
 import { ApiError } from '@/shared/lib/api-client';
-import Pagination from '@/shared/components/Pagination';
-import { fetchAllPages } from '@/shared/lib/fetch-all';
+import { randomId } from '@/shared/lib/random-id';
 import { ExportExcellButton } from '@/shared/components/Tombol';
+import TableFooter from '@/shared/components/TableFooter';
+import SelectionBanner from '@/shared/components/SelectionBanner';
 import { ImportExcelButton, addReferenceColumns } from '@/shared/components/ImportExcelButton';
 import ImportBarangMapping from './ImportBarangMapping';
 const BulkPhotoModal = dynamic(() => import('@/domains/inventory/components/BulkPhotoModal'), { ssr: false });
-import BarangFilterPanel, { countActiveFilters, toItemFilterParams } from '@/domains/inventory/components/BarangFilterPanel';
+import BarangFilterPanel, { countActiveFilters } from '@/domains/inventory/components/BarangFilterPanel';
 import EditModeBar, { useBatchEdit } from '@/shared/components/EditModeBar';
 import { kodeKategoriNotice, type CodeChange } from '@/domains/inventory/item-code-notice';
-import { printItemLabels } from '@/domains/inventory/label-print';
 import { useDataBarang } from '@/domains/inventory/components/data-barang/useDataBarang';
-import DataBarangTable, { type BarangColumn, KategoriBadge, StokCell, SupplierCell } from '@/domains/inventory/components/data-barang/DataBarangTable';
+import DataBarangTable, { type BarangColumn, HargaCell, KategoriBadge, StokCell } from '@/domains/inventory/components/data-barang/DataBarangTable';
+import { totalStockValue } from '@/domains/inventory/components/data-barang/dummy-receipts';
 import DataBarangToolbar, { FilterToggle } from '@/domains/inventory/components/data-barang/DataBarangToolbar';
+import { useBulkSupplierAction, type SupplierMappingResult } from '@/domains/inventory/components/data-barang/useBulkSupplierAction';
+import ActionMenu from '@/shared/components/ActionMenu';
+import RowActions from '@/shared/components/RowActions';
+import ActionIcon from '@/shared/components/ActionIcon';
 import AdjustStokModal from '@/domains/inventory/components/data-barang/modals/AdjustStokModal';
-import RecodeNotice from '@/domains/inventory/components/data-barang/modals/RecodeModal';
-import { MasterData, mstrDataTemplateExample, mstrDataTemplateHeaders, type MasterDataImportRow } from '@/domains/inventory/components/data-barang/modals/ImportMasterData';
+import { MasterData, mstrDataTemplateExample, mstrDataTemplateHeaders, type MasterDataImportRow, MAX_IMPORT_ROWS } from '@/domains/inventory/components/data-barang/modals/ImportMasterData';
 
 export { MasterData, mstrDataTemplateExample, mstrDataTemplateHeaders };
 export type { MasterDataImportRow };
-
-const PAGE_SIZE_OPTIONS = [20, 50, 100];
-
-type CodeLabel = { code: string | null; name: string; externalCode?: string | null; locationCode: string };
 
 const cellInput = 'w-full min-w-28 border border-gray-200 rounded-lg py-1.5 px-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500';
 const idText = (v: number | null) => (v === null ? '' : String(v));
@@ -40,6 +44,9 @@ export default function DataBarangGudang() {
   const canAssign = useCan('item.assign-location');
   const canAdjust = useCan('item.adjust-stock');
   const canDelete = useCan('item.delete');
+  const canView = useCan('item.view');
+  const router = useRouter();
+  // Detail sudah dipindah ke klik baris, jadi kolom Aksi hanya diperlukan untuk tombol yang tersisa.
   const showAksi = canAdjust || canDelete;
   // BE allows recode for a superadmin only; no user in context means the route guard already let us in, as in useCan
   const isSuperadmin = useAuthUser()?.isSuperadmin ?? true;
@@ -47,18 +54,42 @@ export default function DataBarangGudang() {
   const canSetPrice = useCan('item.set-price');
   const canSetSupplier = useCan('item.set-supplier');
   const canUploadPhoto = useCan('item.upload-photo');
+  const canAssignSupplier = canUpdate && canSetSupplier;
+  // Pilihan baris dipakai Edit Supplier dan Pasang Foto Massal.
+  const canSelect = canUploadPhoto || canAssignSupplier;
   const edit = useBatchEdit();
   const seen = useRef(new Map<number, ItemListRow>()); // semua baris yang pernah tampil, untuk menyimpan perubahan dari halaman lain
   const d = useDataBarang();
-  const { dataBarang, total, page, pageSize, setPage, setPageSize, selected, setSelected, toggleRow, togglePage, pageAllSelected, reload, loaded, locations, suppliers, categories, units, supplierName, locationCode, sortParams, debouncedSearch, filters } = d;
+  const { dataBarang, total, selected, setSelected, clearSelection, toggleRow, toggleAll, allSelected, reload, loaded, locations, suppliers, categories, units, locationCode, debouncedSearch, filters } = d;
 
   const [pendingImport, setPendingImport] = useState<MasterDataImportRow[]>([]);
   const [importNote, setImportNote] = useState('');
-  const [codeNotice, setCodeNotice] = useState<{ headline: string; lines: string[]; labels: CodeLabel[] } | null>(null); // hasil Ganti kode, satu atau banyak barang
   const [actionError, setActionError] = useState('');
+  const [supplierNotice, setSupplierNotice] = useState<{ text: string; failed: boolean } | null>(null);
+
+  const handleSupplierFinished = (result: SupplierMappingResult) => {
+    const failedIds = new Set(result.failed.map((f) => f.id));
+    // Barang yang gagal tetap tercentang supaya bisa dicoba ulang.
+    setSelected(new Map([...selected.entries()].filter(([id]) => failedIds.has(id))));
+    const failedText = result.failed.map((f) => `${f.name}: ${f.reason}`).join('; ');
+    setSupplierNotice({
+      text: `${result.assigned} barang dipetakan ke ${result.supplierName}.${failedText ? ` Gagal: ${failedText}` : ''}`,
+      failed: result.failed.length > 0,
+    });
+    reload();
+  };
+
+  const supplierAction = useBulkSupplierAction({
+    selected,
+    suppliers,
+    canAssignSupplier,
+    onFinished: handleSupplierFinished,
+  });
 
   const [isStockModalOpen, setIsStockModalOpen] = useState(false);
   const [stockItem, setStockItem] = useState<ItemListRow | null>(null);
+  // Satu key per penyesuaian: dipakai ulang saat retry, ganti kalau isinya berubah
+  const stockKey = useRef({ key: '', payload: '' });
   const [stockDelta, setStockDelta] = useState("");
   const [stockReason, setStockReason] = useState("");
   const [stockSaving, setStockSaving] = useState(false);
@@ -66,22 +97,6 @@ export default function DataBarangGudang() {
 
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkUploaded, setBulkUploaded] = useState(false); // centangan dikosongkan hanya bila sudah ada upload
-  // Semua barang sesuai pencarian/filter aktif (semua halaman); dipakai export dan pilih semua
-  const fetchAllFiltered = () =>
-    fetchAllPages((p) => listItems({ page: p, pageSize: 100, search: debouncedSearch || undefined, ...toItemFilterParams(filters), ...sortParams }));
-  const [selectingAll, setSelectingAll] = useState(false);
-  const selectAllFiltered = async () => {
-    setSelectingAll(true);
-    setActionError('');
-    try {
-      const rows = await fetchAllFiltered();
-      setSelected((prev) => new Map([...prev, ...rows.map((r) => [r.id, r] as const)]));
-    } catch (e) {
-      setActionError(e instanceof Error ? e.message : 'Gagal memilih semua barang.');
-    } finally {
-      setSelectingAll(false);
-    }
-  };
   useEffect(() => {
     loaded?.rows.forEach((r) => seen.current.set(r.id, r));
   }, [loaded]);
@@ -116,23 +131,6 @@ export default function DataBarangGudang() {
     });
   };
 
-  const handleGantiKode = async (item: ItemListRow) => {
-    if (!window.confirm(`Ganti kode ${item.code}? Label lama tidak bisa di-scan lagi. Cetak ulang label setelah ini.`)) return;
-    setActionError('');
-    setCodeNotice(null);
-    try {
-      const updated = await recodeItem(item.id);
-      reload();
-      setCodeNotice({
-        headline: `Kode barang berubah dari ${item.code ?? '-'} menjadi ${updated.code ?? '-'}.`,
-        lines: [],
-        labels: [{ code: updated.code, name: updated.name, externalCode: updated.externalCode, locationCode: locationCode(updated.locationId) }],
-      });
-    } catch (err) {
-      setActionError(err instanceof ApiError ? err.message : 'Gagal mengganti kode barang.');
-    }
-  };
-
   // Untuk barang dobel/salah input, satu per satu (sengaja tanpa hapus massal). BE menolak (409) barang yang sudah
   // dipakai transaksi atau punya riwayat harga supplier, supaya kartu stok tidak putus.
   const handleHapus = async (item: ItemListRow) => {
@@ -163,7 +161,7 @@ export default function DataBarangGudang() {
     let inUse = 0;
     const errors: string[] = [];
     try {
-      const rows = await fetchAllFiltered();
+      const rows = dataBarang;
       for (const [n, r] of rows.entries()) {
         setDeletingAll(`Menghapus ${n + 1}/${rows.length}...`);
         try {
@@ -185,38 +183,9 @@ export default function DataBarangGudang() {
     if (errors.length) setActionError(`${errors.length} barang gagal dihapus: ${errors.slice(0, 5).join('; ')}${errors.length > 5 ? '; ...' : ''}`);
   };
 
-  const handleGantiKodeMassal = async () => {
-    const rows = [...selected.values()];
-    if (!window.confirm(`Ganti kode ${rows.length} barang? Label lama tidak bisa di-scan lagi. Cetak ulang label setelah ini.`)) return;
-    setActionError('');
-    setCodeNotice(null);
-    try {
-      const res = await bulkRecodeItems(rows.map((r) => r.id));
-      const byId = new Map(rows.map((r) => [r.id, r]));
-      reload();
-      setSelected(new Map());
-      setCodeNotice({
-        headline: `${res.items.length} kode barang diganti.`,
-        lines: [
-          ...res.items.slice(0, 10).map((c) => `${c.oldCode} → ${c.newCode}`),
-          ...(res.items.length > 10 ? [`dan ${res.items.length - 10} lainnya`] : []),
-        ],
-        labels: res.items.map((c) => {
-          const row = byId.get(c.id);
-          return { code: c.newCode, name: row?.name ?? '', externalCode: row?.externalCode ?? null, locationCode: locationCode(row?.locationId ?? null) };
-        }),
-      });
-    } catch (err) {
-      setActionError(err instanceof ApiError ? err.message : 'Gagal mengganti kode barang massal.');
-    }
-  };
-
-  const cetakLabel = async (labels: CodeLabel[]) => {
-    setActionError(await printItemLabels(labels) ?? '');
-  };
-
   const openStockModal = (item: ItemListRow) => {
     setStockItem(item);
+    stockKey.current = { key: '', payload: '' };
     setStockDelta("");
     setStockReason("");
     setStockError("");
@@ -232,7 +201,10 @@ export default function DataBarangGudang() {
     setStockSaving(true);
     setStockError("");
     try {
-      await adjustItemStock(stockItem.id, { delta, reason: stockReason });
+      const payload = `${stockItem.id}|${delta}|${stockReason}`;
+      if (!stockKey.current.key || stockKey.current.payload !== payload) stockKey.current = { key: randomId(), payload };
+      await adjustItemStock(stockItem.id, { delta, reason: stockReason }, stockKey.current.key);
+      stockKey.current = { key: '', payload: '' };
       reload();
       setIsStockModalOpen(false);
     } catch (err) {
@@ -249,13 +221,13 @@ export default function DataBarangGudang() {
     ...(canSetSupplier ? { 'Daftar Supplier': suppliers.map((x) => x.name) } : {}),
   });
 
-  // Semua barang sesuai pencarian/filter aktif, bukan hanya halaman yang tampil
+  // Semua barang sesuai pencarian/filter aktif sudah dimuat, jadi export mencakup seluruhnya.
   const handleExportExcel = async () => {
     setActionError('');
     try {
       const [XLSX, rows] = await Promise.all([
         import('xlsx'),
-        fetchAllFiltered(),
+        Promise.resolve(dataBarang),
       ]);
       // Kode Barang (internal) dibuat sistem; ikut di-export sebagai info, diabaikan saat import
       const headers = [...mstrDataTemplateHeaders, 'Kode Barang'];
@@ -284,17 +256,8 @@ export default function DataBarangGudang() {
         {edit.errors[item.id] && <span className="text-xs text-red-600 mt-0.5 whitespace-normal">{edit.errors[item.id]}</span>}
       </div>
     ) },
-    { label: 'Supplier', sortKey: 'supplierName', cell: (item) => (
-      edit.editing && canSetSupplier ? (
-        <select aria-label={`Supplier ${item.name}`} className={cellInput} value={edit.value(item.id, 'supplierId', idText(item.supplierId))} onChange={setF(item, 'supplierId', idText(item.supplierId))}>
-          <option value="">Belum ada supplier</option>
-          {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </select>
-      ) : (
-        <SupplierCell name={supplierName(item.supplierId)} />
-      )
-    ) },
     { label: 'Stok', sortKey: 'stock', cell: (item) => <StokCell stock={item.stock} /> },
+    { label: 'Stok Minimum', cell: (item) => <StokMinimumCell item={item} onSaved={reload} /> },
     { label: 'Satuan', tdClassName: 'px-6 py-4 text-gray-600', cell: (item) => item.unit },
     { label: 'Kategori', sortKey: 'category', cell: (item) => (
       edit.editing && canUpdate ? (
@@ -305,11 +268,12 @@ export default function DataBarangGudang() {
         <KategoriBadge category={item.category} />
       )
     ) },
-    { label: 'Harga', sortKey: 'price', tdClassName: 'px-6 py-4 text-gray-700', cell: (item) => (
+    { label: 'Harga Terbaru', sortKey: 'price', align: 'right', tdClassName: 'px-6 py-4 text-right text-gray-700', cell: (item) => (
       edit.editing && canSetPrice ? (
-        <input aria-label={`Harga ${item.name}`} inputMode="numeric" className={`${cellInput} min-w-24`} maxLength={9} value={edit.value(item.id, 'price', String(item.price))} onChange={(e) => edit.set(item.id, 'price', e.target.value.replace(/\D/g, ''), String(item.price))} />
-      ) : item.price.toLocaleString('id-ID')
+        <input aria-label={`Harga ${item.name}`} inputMode="numeric" className={`${cellInput} min-w-24 text-right`} maxLength={9} value={edit.value(item.id, 'price', String(item.price))} onChange={(e) => edit.set(item.id, 'price', e.target.value.replace(/\D/g, ''), String(item.price))} />
+      ) : <HargaCell price={item.price} updatedAt={item.priceUpdatedAt} currency />
     ) },
+    { label: 'Nilai Stok', align: 'right', tdClassName: 'px-6 py-4 text-right text-gray-700', cell: () => <span title="Data dummy: total nilai stok dari detail barang">Rp {totalStockValue.toLocaleString('id-ID')}</span> },
     // Lokasi: dipilih langsung di barisnya
     { label: 'Lokasi', sortKey: 'locationCode', cell: (item) => (
       edit.editing && canAssign ? (
@@ -324,48 +288,21 @@ export default function DataBarangGudang() {
         </span>
       )
     ) },
-    { label: 'Keterangan', sortKey: 'detail', tdClassName: 'px-6 py-4 text-gray-600', cell: (item) => (
-      edit.editing && canUpdate ? (
-        <input aria-label={`Keterangan ${item.name}`} className={cellInput} maxLength={255} value={edit.value(item.id, 'detail', item.detail ?? '')} onChange={setF(item, 'detail', item.detail ?? '')} />
-      ) : (item.detail || '-')
-    ) },
   ];
 
   const renderRowActions = (item: ItemListRow) => (
-    <div className="flex items-center justify-center gap-2">
-      {canAdjust && <button
-        onClick={() => openStockModal(item)}
-        className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-blue-50 text-blue-600 text-xs font-bold rounded-lg hover:bg-blue-100 transition-all duration-200 opacity-90 group-hover:opacity-100"
-        title="Sesuaikan stok"
-      >
-        <Edit2 className="w-3.5 h-3.5" strokeWidth={2.5} />
-        Stok
-      </button>}
-      {isSuperadmin && (
-        <button
-          onClick={() => handleGantiKode(item)}
-          className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-amber-50 text-amber-700 text-xs font-bold rounded-lg hover:bg-amber-100 transition-all duration-200 opacity-90 group-hover:opacity-100"
-          title="Ganti kode dari prefix kategori"
-        >
-          <RefreshCw className="w-3.5 h-3.5" strokeWidth={2.5} />
-          Ganti kode
-        </button>
-      )}
-      {canDelete && (
-        <button
-          onClick={() => handleHapus(item)}
-          className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-red-50 text-red-600 text-xs font-bold rounded-lg hover:bg-red-100 transition-all duration-200 opacity-90 group-hover:opacity-100"
-          title="Hapus barang (dobel/salah input)"
-        >
-          <Trash2 className="w-3.5 h-3.5" strokeWidth={2.5} />
-          Hapus
-        </button>
-      )}
+    <div className="flex items-center justify-center">
+      <RowActions label={`Aksi barang ${item.name}`} items={[
+        { key: 'stock', label: 'Sesuaikan stok', icon: <ActionIcon action="stock" />, onClick: () => openStockModal(item), hidden: !canAdjust },
+        { key: 'delete', label: 'Hapus barang', icon: <ActionIcon action="delete" />, onClick: () => handleHapus(item), danger: true, hidden: !canDelete },
+      ]} />
     </div>
   );
 
   return (
     <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
+      <StockNotificationDetail />
+      {supplierAction.modal}
       <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-gray-900 mb-1">Data Barang</h1>
@@ -385,6 +322,7 @@ export default function DataBarangGudang() {
                 templateFilename="Template_Import_Barang.xlsx"
                 templateReference={referenceLists()}
                 parseRow={MasterData}
+                maxRows={MAX_IMPORT_ROWS}
                 previewColumns={[
                   { header: 'Nama Barang', value: (r) => r.name },
                   { header: 'Kode Bawaan', value: (r) => r.code },
@@ -399,40 +337,39 @@ export default function DataBarangGudang() {
                 onSave={async (rows) => setPendingImport(rows)}
               />
             )}
-            {canUploadPhoto && (
-              <button
-                type="button"
-                onClick={() => setBulkOpen(true)}
-                disabled={selected.size === 0}
-                className="flex items-center gap-2 px-3 py-2 bg-orange-50 border border-orange-300 text-orange-700 rounded-lg hover:bg-orange-100 transition-colors text-sm font-medium disabled:opacity-50"
-              >
-                <Images className="w-4 h-4" />
-                {`Pasang Foto Massal (${selected.size})`}
-              </button>
-            )}
-            {isSuperadmin && (
-              <button
-                type="button"
-                onClick={handleGantiKodeMassal}
-                disabled={selected.size === 0}
-                className="flex items-center gap-2 px-3 py-2 bg-amber-50 border border-amber-300 text-amber-700 rounded-lg hover:bg-amber-100 transition-colors text-sm font-medium disabled:opacity-50"
-              >
-                <RefreshCw className="w-4 h-4" />
-                {`Ganti Kode Massal (${selected.size})`}
-              </button>
-            )}
-            {/* TEMP(hapus-semua) */}
-            {isSuperadmin && canDelete && (
-              <button
-                type="button"
-                onClick={handleHapusSemua}
-                disabled={!!deletingAll || total === 0}
-                className="flex items-center gap-2 px-3 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors text-sm font-medium disabled:opacity-50"
-              >
-                <Trash2 className="w-4 h-4" />
-                {deletingAll || `Hapus Semua (${total})`}
-              </button>
-            )}
+            <ActionMenu
+              label="Aksi Massal"
+              count={selected.size}
+              items={[
+                {
+                  key: 'supplier',
+                  label: 'Edit Supplier',
+                  icon: <Truck className="w-4 h-4" />,
+                  onClick: supplierAction.open,
+                  hidden: !canAssignSupplier,
+                  disabled: selected.size === 0,
+                },
+                {
+                  key: 'photo',
+                  label: 'Pasang Foto Massal',
+                  icon: <Images className="w-4 h-4" />,
+                  onClick: () => setBulkOpen(true),
+                  hidden: !canUploadPhoto,
+                  disabled: selected.size === 0,
+                },
+                {
+                  // TEMP(hapus-semua): sementara untuk membersihkan data produksi; hapus item ini dan test-nya setelah selesai.
+                  key: 'delete-all',
+                  label: `Hapus Semua (${total})`,
+                  icon: <Trash2 className="w-4 h-4" />,
+                  onClick: handleHapusSemua,
+                  hidden: !(isSuperadmin && canDelete),
+                  disabled: !!deletingAll || total === 0,
+                  danger: true,
+                  separator: true,
+                },
+              ]}
+            />
             <ExportExcellButton onClick={handleExportExcel} />
             {(canUpdate || canAssign) && <EditModeBar editing={edit.editing} dirty={edit.dirty} saving={edit.saving} onToggle={edit.toggle} onSave={simpanSemua} onCancel={edit.cancel} />}
           </>}
@@ -450,6 +387,8 @@ export default function DataBarangGudang() {
           />
         )}
 
+        <SelectionBanner count={selected.size} onClear={clearSelection} />
+
         {pendingImport.length > 0 && (
           <ImportBarangMapping
             rows={pendingImport}
@@ -462,62 +401,42 @@ export default function DataBarangGudang() {
 
         {importNote && <div className="mx-5 mt-5 p-3 bg-green-50 text-green-700 text-sm rounded-lg">{importNote}</div>}
 
-        {codeNotice && (
-          <RecodeNotice headline={codeNotice.headline} lines={codeNotice.lines} onPrint={() => cetakLabel(codeNotice.labels)} />
+        {supplierNotice && (
+          <div
+            role="status"
+            className={`mx-5 mt-5 p-3 text-sm rounded-lg ${supplierNotice.failed ? 'bg-amber-50 text-amber-700' : 'bg-green-50 text-green-700'}`}
+          >
+            {supplierNotice.text}
+          </div>
         )}
+
+        {deletingAll && <div role="status" className="mx-5 mt-5 p-3 bg-amber-50 text-amber-700 text-sm rounded-lg">{deletingAll}</div>}
 
         {(d.error || actionError) && (
           <div className="mx-5 mt-5 p-3 bg-red-50 text-red-600 text-sm rounded-lg">{d.error || actionError}</div>
         )}
 
         {/* Table Container */}
-        {pageAllSelected && total > dataBarang.length && (
-          <div className="px-5 py-2 bg-orange-50 border-b border-orange-100 text-sm text-gray-700 flex flex-wrap items-center gap-3">
-            <span>{selected.size} barang dipilih.</span>
-            {selected.size < total && (
-              <button type="button" onClick={selectAllFiltered} disabled={selectingAll} className="font-semibold text-[#FF8A00] hover:underline disabled:opacity-50">
-                {selectingAll ? 'Memuat...' : `Pilih semua ${total} barang${debouncedSearch || countActiveFilters(filters) ? ' sesuai pencarian/filter' : ''}`}
-              </button>
-            )}
-            <button type="button" onClick={() => setSelected(new Map())} className="font-semibold text-gray-500 hover:underline">Batalkan pilihan</button>
-          </div>
-        )}
-
         <DataBarangTable
           rows={dataBarang}
           loading={d.loading}
-          colSpan={canUploadPhoto ? 13 : 12}
           columns={columns}
           sort={d.sort}
           onSort={d.toggle}
-          numberOffset={(page - 1) * pageSize}
           photo={{ canUpload: canUploadPhoto, onUploaded: reload }}
-          selection={canUploadPhoto ? {
+          selection={canSelect ? {
             selected,
-            allOnPage: pageAllSelected,
+            allSelected,
             onToggleRow: toggleRow,
-            onToggleAll: togglePage,
+            onToggleAll: toggleAll,
             checkboxClassName: 'w-4 h-4 rounded border-gray-300 text-[#FF8A00] focus:ring-[#FF8A00]',
           } : undefined}
           rowActions={showAksi ? renderRowActions : undefined}
-          rowClassName={(item, index) => `${edit.isDirty(item.id) ? 'bg-amber-50' : index % 2 ? 'bg-gray-50' : 'bg-white'} hover:bg-[#FF8A00]/5 transition-colors group`}
+          onRowClick={canView ? (item) => router.push(`/dashboard/superadmin/master/data-barang/${item.id}`) : undefined}
+          rowClassName={(item, index) => `${edit.isDirty(item.id) ? 'bg-amber-50' : index % 2 ? 'bg-gray-50' : 'bg-white'} hover:bg-[#FF8A00]/5 transition-colors group${canView ? ' cursor-pointer' : ''}`}
         />
 
-        {total > 0 && (
-          <div className="flex flex-col gap-3 border-t border-gray-100 px-5 py-4">
-            <label className="flex items-center justify-end gap-2 text-xs text-gray-500">
-              Baris per halaman
-              <select
-                value={pageSize}
-                onChange={(e) => setPageSize(Number(e.target.value))}
-                className="px-2 py-1 bg-white border border-gray-200 rounded-md text-xs text-gray-800 focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
-              >
-                {PAGE_SIZE_OPTIONS.map((size) => <option key={size} value={size}>{size}</option>)}
-              </select>
-            </label>
-            <Pagination page={page} pageSize={pageSize} total={total} onPageChange={setPage} activeClass="bg-indigo-500 text-white border-indigo-500" />
-          </div>
-        )}
+        <TableFooter total={total} unit="barang" />
       </div>
 
       {bulkOpen && (

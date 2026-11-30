@@ -17,12 +17,36 @@ describe('purchasing DataSupplier', () => {
     const api = installFakeApi({ 'GET /api/v1/suppliers': paged([supplier(1)], { total: 45 }) });
     render(<DataSupplier />);
     await screen.findByText('Supplier 1');
+    expect(screen.getByRole('button', { name: 'Import Excel' }).querySelector('.lucide-file-down')).not.toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '3' }));
     await waitFor(() => expect(lastQ(api).get('page')).toBe('3'));
     fireEvent.click(screen.getByRole('button', { name: /Nama Supplier/ }));
     await waitFor(() => expect(lastQ(api).get('sortBy')).toBe('name'));
     expect(lastQ(api).get('sortDir')).toBe('asc');
     expect(lastQ(api).get('page')).toBe('1');
+  });
+
+  it('has the same columns as superadmin: no No column, Pajak filter, or inline edit', async () => {
+    installFakeApi({ 'GET /api/v1/suppliers': paged([supplier(1)]) });
+    render(<DataSupplier />);
+    await screen.findByText('Supplier 1');
+    expect([...screen.getAllByRole('columnheader')].map((h) => h.textContent)).toEqual(
+      ['Nama Supplier', 'Bank', 'NPWP', 'Pajak', 'PIC', 'Kontak', 'Alamat', 'Aksi'],
+    );
+    expect(screen.queryByLabelText('Filter pajak')).toBeNull();
+    expect(screen.queryByText('Mode Edit')).toBeNull();
+  });
+
+  it('shows the PIC column and a dash when the supplier has no PIC', async () => {
+    installFakeApi({
+      'GET /api/v1/suppliers': paged([{ ...supplier(1), pic: 'Budi' }, supplier(2)]),
+    });
+    render(<DataSupplier />);
+    await screen.findByText('Supplier 1');
+    const row1 = screen.getByText('Supplier 1').closest('tr')!;
+    const row2 = screen.getByText('Supplier 2').closest('tr')!;
+    expect(row1.querySelectorAll('td')[4].textContent).toBe('Budi');
+    expect(row2.querySelectorAll('td')[4].textContent).toBe('-');
   });
 
   it('steps back a page when the last row of the last page is deleted', async () => {
@@ -37,7 +61,8 @@ describe('purchasing DataSupplier', () => {
     await screen.findByText('Supplier 1');
     fireEvent.click(screen.getByRole('button', { name: '2' }));
     await screen.findByText('Supplier 21');
-    fireEvent.click(screen.getByText('Hapus'));
+    fireEvent.click(screen.getByRole('button', { name: 'Aksi Supplier 21' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Hapus' }));
     await waitFor(() => expect(lastQ(api).get('page')).toBe('1'));
     expect(await screen.findByText('Supplier 1')).not.toBeNull();
   });

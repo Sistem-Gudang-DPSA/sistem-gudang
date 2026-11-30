@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { installFakeApi, paged } from '@/test/fake-api';
 import { AuthUserProvider } from '@/domains/auth/user-context';
 import type { AuthUser } from '@/domains/auth/types';
@@ -25,6 +25,7 @@ describe('superadmin DataSupplier', () => {
   it('shows Import Excel only to users with supplier.create', async () => {
     await setup(userWith(['supplier.create']));
     expect(screen.getByRole('button', { name: /Import Excel/ })).not.toBeNull();
+    expect(screen.getByRole('button', { name: /Import Excel/ }).querySelector('.lucide-file-down')).not.toBeNull();
   });
 
   it('hides Import Excel without supplier.create', async () => {
@@ -32,9 +33,22 @@ describe('superadmin DataSupplier', () => {
     expect(screen.queryByRole('button', { name: /Import Excel/ })).toBeNull();
   });
 
+  it('uses the same table as purchasing: no No column, Pajak filter, or inline edit', async () => {
+    await setup(userWith(['supplier.update']));
+    expect([...screen.getAllByRole('columnheader')].map((h) => h.textContent)).toEqual(
+      ['Nama Supplier', 'Bank', 'NPWP', 'Pajak', 'PIC', 'Kontak', 'Alamat', 'Aksi'],
+    );
+    expect(screen.queryByLabelText('Filter pajak')).toBeNull();
+    expect(screen.queryByText('Mode Edit')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Aksi Supplier 1' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Edit' }));
+    expect(screen.getByRole('heading', { name: 'DATA SUPPLIER', level: 2 })).toBeTruthy();
+  });
+
   it('links the detail button back to the superadmin screen', async () => {
     await setup(userWith([]));
-    const link = screen.getByRole('link', { name: 'Detail Barang' });
+    fireEvent.click(screen.getByRole('button', { name: 'Aksi Supplier 1' }));
+    const link = screen.getByRole('menuitem', { name: 'Detail Barang' });
     expect(link.getAttribute('href')).toBe('/dashboard/superadmin/master/data-supplier/1/detail?from=superadmin');
   });
 });

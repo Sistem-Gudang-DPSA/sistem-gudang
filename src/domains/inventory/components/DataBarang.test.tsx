@@ -1,10 +1,11 @@
 import { AuthUserProvider } from '@/domains/auth/user-context';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import { installFakeApi, paged, fail } from '@/test/fake-api';
 import DataBarang from './DataBarang';
 
 vi.mock('next/navigation', () => ({
+  useSearchParams: () => new URLSearchParams(),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
   useParams: () => ({}),
   usePathname: () => '/gudang/barang',
@@ -24,18 +25,25 @@ const lastQ = (api: ReturnType<typeof installFakeApi>) => api.calls('GET /api/v1
 async function ready(api: ReturnType<typeof installFakeApi>) {
   await screen.findByText('Barang 1');
   await waitFor(() => expect(api.calls('GET /api/v1/locations').length).toBeGreaterThan(0));
-  await screen.findAllByText('PT Kayu');
+  await waitFor(() => expect(api.calls('GET /api/v1/suppliers').length).toBeGreaterThan(0));
 }
+const openRowMenu = (name: string) => {
+  fireEvent.click(screen.getByRole('button', { name: `Aksi barang ${name}` }));
+  return screen.getByRole('menu', { name: `Aksi barang ${name}` });
+};
 
 describe('DataBarang list', () => {
-  it('shows rows with supplier name and location code', async () => {
+  it('hides supplier cells while keeping location codes and supplier filter options', async () => {
     const api = setup();
     await ready(api);
-    expect(screen.getAllByText('PT Kayu').length).toBe(2);
+    expect(screen.queryByRole('columnheader', { name: 'Supplier' })).toBeNull();
+    expect(screen.queryByText('PT Kayu')).toBeNull();
     await screen.findByText('A01');
     expect(screen.getByText('BRG-1')).not.toBeNull();
-    expect(screen.getByText('PL-778')).not.toBeNull();
+    expect(screen.queryByText('PL-778')).toBeNull();
     expect(screen.getByText('Barang 2')).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Filter/ }));
+    expect(await screen.findByRole('option', { name: 'PT Kayu' })).not.toBeNull();
   });
 
   it('shows empty state and API error', async () => {
@@ -57,29 +65,70 @@ describe('DataBarang list', () => {
     await waitFor(() => expect(lastQ(api).get('search')).toBe('tri'));
   });
 
-  it('list request carries page=1&pageSize=20 and exposes pagination', async () => {
-    const api = setup({}, paged([item(1)], { total: 45 }));
-    await screen.findByText('Barang 1');
-    expect(lastQ(api).get('page')).toBe('1');
-    expect(lastQ(api).get('pageSize')).toBe('20');
-    expect(screen.getByText('Selanjutnya')).not.toBeNull();
+  it('keeps checked items when the search changes and clears them on demand', async () => {
+    const api = setup();
+    await ready(api);
+    fireEvent.click(screen.getByLabelText('Pilih Barang 1'));
+    expect(screen.getByRole('status').textContent).toContain('1 baris dipilih');
+    fireEvent.change(screen.getByPlaceholderText('Cari kode atau nama barang...'), { target: { value: 'Barang 2' } });
+    await waitFor(() => expect(lastQ(api).get('search')).toBe('Barang 2'));
+    expect((screen.getByLabelText('Pilih Barang 1') as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByLabelText('Pilih Barang 2'));
+    expect(screen.getByRole('status').textContent).toContain('2 baris dipilih');
+    fireEvent.click(screen.getByRole('button', { name: 'Bersihkan pilihan' }));
+    expect((screen.getByLabelText('Pilih Barang 1') as HTMLInputElement).checked).toBe(false);
+    expect(screen.queryByRole('status')).toBeNull();
   });
 
-  it('requests page=2 on Selanjutnya', async () => {
-    const api = setup({}, paged([item(1)], { total: 45 }));
+  it('loads every page with pageSize=100 and shows no pagination', async () => {
+    const api = setup({}, (req: { query: URLSearchParams }) => ({
+      rows: req.query.get('page') === '2' ? [item(2)] : [item(1)],
+      total: 150,
+      page: Number(req.query.get('page')),
+      pageSize: 100,
+    }));
     await screen.findByText('Barang 1');
-    fireEvent.click(screen.getByText('Selanjutnya'));
-    await waitFor(() => expect(lastQ(api).get('page')).toBe('2'));
+    expect(await screen.findByText('Barang 2')).not.toBeNull();
+    expect(api.calls('GET /api/v1/items').map((c) => c.query.get('page'))).toEqual(['1', '2']);
+    expect(api.calls('GET /api/v1/items').every((c) => c.query.get('pageSize') === '100')).toBe(true);
+    expect(screen.queryByText('Selanjutnya')).toBeNull();
   });
 
-  it('resets to page 1 when search changes', async () => {
+  it('refetches from page 1 when search changes', async () => {
     const api = setup({}, paged([item(1)], { total: 45 }));
     await screen.findByText('Barang 1');
-    fireEvent.click(screen.getByText('Selanjutnya'));
-    await waitFor(() => expect(lastQ(api).get('page')).toBe('2'));
     fireEvent.change(screen.getByPlaceholderText('Cari kode atau nama barang...'), { target: { value: 'x' } });
     await waitFor(() => expect(lastQ(api).get('search')).toBe('x'));
     expect(lastQ(api).get('page')).toBe('1');
+  });
+
+  it('limits the scroll area to the viewport height', async () => {
+    setup();
+    await screen.findByText('Barang 1');
+    const region = screen.getByRole('region', { name: 'Tabel Data Barang' });
+    expect(region.style.getPropertyValue('--table-max-h')).toMatch(/^\d+px$/);
+  });
+});
+
+describe('DataBarang reference lists', () => {
+  it('loads every page of locations and suppliers', async () => {
+    const byPage = (p1: unknown[], p2: unknown[]) => (req: { query: URLSearchParams }) =>
+      ({ rows: req.query.get('page') === '2' ? p2 : p1, total: 101, page: Number(req.query.get('page')), pageSize: 100 });
+    const api = setup({
+      'GET /api/v1/locations': byPage([{ id: 1, code: 'A01', rackName: 'A', rackNumber: '01' }], [{ id: 2, code: 'Z99', rackName: 'Z', rackNumber: '99' }]),
+      'GET /api/v1/suppliers': byPage([{ id: 7, name: 'PT Kayu' }], [{ id: 8, name: 'PT Halaman Dua' }]),
+    }, paged([item(1, { supplierId: 8, locationId: 2 })]));
+    await screen.findByText('Barang 1');
+    expect(await screen.findByText('Z99')).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Filter/ }));
+    expect(await screen.findByRole('option', { name: 'PT Halaman Dua' })).not.toBeNull();
+    expect(api.calls('GET /api/v1/locations')).toHaveLength(2);
+    expect(api.calls('GET /api/v1/suppliers')).toHaveLength(2);
+  });
+
+  it('shows an error when a reference list fails to load', async () => {
+    setup({ 'GET /api/v1/locations': fail(500, 'Lokasi down') });
+    expect(await screen.findByText('Lokasi down')).not.toBeNull();
   });
 });
 
@@ -87,15 +136,15 @@ describe('DataBarang assign location', () => {
   async function openAssign(api: ReturnType<typeof installFakeApi>) {
     await ready(api);
     await screen.findByText('A01');
-    fireEvent.click(screen.getByText('Tambah Lokasi'));
+    fireEvent.click(screen.getByRole('button', { name: 'Tambah Lokasi' }));
     await screen.findByText(/TAMBAH LOKASI/);
   }
 
   it('only offers Tambah Lokasi for items without location', async () => {
     const api = setup();
     await ready(api);
-    expect(screen.getAllByText('Tambah Lokasi').length).toBe(1);
-    expect(screen.getAllByText('Edit Lokasi').length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('button', { name: 'Tambah Lokasi' })).toHaveLength(1);
+    expect(within(openRowMenu('Barang 1')).getByRole('menuitem', { name: 'Edit Lokasi' })).not.toBeNull();
   });
 
   it('PUTs assign-location with the picked location only', async () => {
@@ -148,6 +197,7 @@ describe('DataBarang QR labels', () => {
     expect((screen.getByText('Cetak Label QR').closest('button') as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByLabelText('Pilih Barang 1'));
     fireEvent.click(screen.getByText(/Cetak Label QR \(1\)/));
+    fireEvent.click(screen.getByRole('button', { name: 'Cetak 1 label' }));
     const frame = await labelFrame();
     const html = frame.srcdoc;
     expect(html).toContain('BRG-1');
@@ -160,9 +210,22 @@ describe('DataBarang QR labels', () => {
   it('prints a single label from the row button', async () => {
     const api = setup();
     await ready(api);
-    fireEvent.click(screen.getByTitle('Cetak label QR'));
+    fireEvent.click(within(openRowMenu('Barang 1')).getByRole('menuitem', { name: 'Cetak Label QR' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cetak 1 label' }));
     const frame = await labelFrame();
     expect(frame.srcdoc).toContain('<svg');
+    frame.remove();
+  });
+
+  it('mencetak beberapa label untuk barang yang sama sesuai jumlah yang diisi', async () => {
+    const api = setup();
+    await ready(api);
+    fireEvent.click(within(openRowMenu('Barang 1')).getByRole('menuitem', { name: 'Cetak Label QR' }));
+    fireEvent.change(screen.getByLabelText('Jumlah label per barang'), { target: { value: '5' } });
+    expect(screen.getByText(/1 barang × 5 = 5 label/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cetak 5 label' }));
+    const frame = await labelFrame();
+    expect(frame.srcdoc.match(/class="label"/g)?.length).toBe(5);
     frame.remove();
   });
 
@@ -170,7 +233,8 @@ describe('DataBarang QR labels', () => {
     vi.spyOn(HTMLIFrameElement.prototype, 'contentWindow', 'get').mockReturnValue(null);
     const api = setup();
     await ready(api);
-    fireEvent.click(screen.getByTitle('Cetak label QR'));
+    fireEvent.click(within(openRowMenu('Barang 1')).getByRole('menuitem', { name: 'Cetak Label QR' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cetak 1 label' }));
     expect(await screen.findByText(/Dokumen cetak tidak dapat dibuka/)).not.toBeNull();
     expect(document.querySelector('iframe[title="Cetak label barang"]')).toBeNull();
   });
@@ -201,22 +265,45 @@ describe('permissions', () => {
 
   it('hides assign-location from a view-only user', async () => {
     await open(who([]));
-    expect(screen.queryByText('Tambah Lokasi')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Tambah Lokasi' })).toBeNull();
   });
 
   it('shows assign-location with item.assign-location', async () => {
     await open(who(['item.assign-location']));
-    expect(screen.getByText('Tambah Lokasi')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Tambah Lokasi' })).not.toBeNull();
   });
 
   it('shows assign-location to a superadmin', async () => {
     await open(who([], true));
-    expect(screen.getByText('Tambah Lokasi')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Tambah Lokasi' })).not.toBeNull();
   });
 
   // Stock is adjusted from its own sidebar menu, so Data Barang has no Stok button.
   it('has no stock adjust action', async () => {
     await open(who([], true));
     expect(screen.queryByTitle('Sesuaikan stok')).toBeNull();
+  });
+});
+
+describe('DataBarang export', () => {
+  it('exports every filtered row across pages as a quoted CSV', async () => {
+    const csv = await import('@/shared/lib/csv');
+    const spy = vi.spyOn(csv, 'downloadCsv').mockImplementation(() => {});
+    const all = Array.from({ length: 25 }, (_, i) => item(i + 1, { name: i === 0 ? 'Barang 1' : `Barang ${i + 1}`, unit: i === 0 ? '=Meja, "besar"' : 'pcs' }));
+    const api = setup({
+      'GET /api/v1/items': (req: { query: URLSearchParams }) => {
+        const pageSize = Number(req.query.get('pageSize'));
+        const page = Number(req.query.get('page'));
+        return { rows: all.slice((page - 1) * pageSize, page * pageSize), total: 25, page, pageSize };
+      },
+    });
+    await ready(api);
+    fireEvent.click(screen.getByTitle('Export Excel'));
+    await waitFor(() => expect(spy).toHaveBeenCalled());
+    const [name, rows] = spy.mock.calls[0];
+    expect(name).toBe('Data_Barang_Gudang.csv');
+    expect(rows).toHaveLength(26);
+    expect(csv.toCsv(rows)).toContain("\"'=Meja, \"\"besar\"\"\"");
+    spy.mockRestore();
   });
 });

@@ -1,19 +1,22 @@
 import { afterEach, describe, it, expect, vi } from 'vitest';
-import { render, screen, waitFor, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, within } from '@testing-library/react';
 import { fail, installFakeApi, paged } from '@/test/fake-api';
 import { AuthUserProvider } from '@/domains/auth/user-context';
 import type { AuthUser } from '@/domains/auth/types';
 import DataBarangGudang from './DataBarang';
+import ItemReceiptDetail from '@/domains/inventory/components/data-barang/ItemReceiptDetail';
 
+const nav = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
-  useParams: () => ({}),
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push: nav.push, replace: vi.fn(), back: vi.fn() }),
+  useParams: () => ({ id: '1' }),
   usePathname: () => '/superadmin/barang',
 }));
 
-const item = { id: 1, code: 'LEM013', externalCode: null, name: 'Barang 1', detail: null, supplierId: 7, supplierName: 'PT Kayu', stock: 30, unit: 'pcs', category: 'Lembaran', locationId: 1, locationCode: 'A01', price: 1000, photo: null };
+const item = { id: 1, code: 'LEM013', externalCode: null, name: 'Barang 1', detail: null, supplierId: 7, supplierName: 'PT Kayu', stock: 30, unit: 'pcs', category: 'Lembaran', locationId: 1, locationCode: 'A01', price: 1000, photo: null as { thumb: string; display: string } | null };
 
-function setup(updated: Record<string, unknown>, extra: Record<string, unknown> = {}, { rows = [item], user }: { rows?: typeof item[]; user?: AuthUser } = {}) {
+function setup(updated: Record<string, unknown>, extra: Record<string, unknown> = {}, { rows = [item], user }: { rows?: (typeof item & { priceUpdatedAt?: string | null })[]; user?: AuthUser } = {}) {
   const api = installFakeApi({
     'GET /api/v1/items': paged(rows),
     'GET /api/v1/locations': paged([{ id: 1, code: 'A01', rackName: 'A', rackNumber: '01' }]),
@@ -27,6 +30,17 @@ function setup(updated: Record<string, unknown>, extra: Record<string, unknown> 
   return api;
 }
 
+const openRowMenu = (name = 'Barang 1') => {
+  fireEvent.click(screen.getByRole('button', { name: `Aksi barang ${name}` }));
+  return screen.getByRole('menu', { name: `Aksi barang ${name}` });
+};
+const rowAction = (name: string, label: string) => {
+  const direct = screen.queryByRole('button', { name: label });
+  if (direct) return direct;
+  const menu = screen.queryByRole('menu', { name: `Aksi barang ${name}` }) ?? openRowMenu(name);
+  return within(menu).getByRole('menuitem', { name: label });
+};
+
 // Ubah kategori satu barang di mode edit lalu simpan.
 async function ubahKategori(kategori: string) {
   await screen.findByText('Barang 1');
@@ -35,6 +49,53 @@ async function ubahKategori(kategori: string) {
   fireEvent.change(screen.getByLabelText('Kategori Barang 1'), { target: { value: kategori } });
   fireEvent.click(screen.getByText('Simpan (1)'));
 }
+
+describe('DataBarang superadmin: kolom harga', () => {
+  it('menampilkan total nilai stok dummy dari detail tepat di kanan harga, terlepas dari stok dan harga terbaru', async () => {
+    setup({}, {}, { rows: [item, { ...item, id: 2, name: 'Barang kosong', stock: 0 }, { ...item, id: 3, name: 'Barang pecahan', stock: 2.5, price: 1500 }] });
+    await screen.findByText('Barang 1');
+    const headers = screen.getAllByRole('columnheader').map((cell) => cell.textContent);
+    const priceIndex = headers.findIndex((label) => label?.startsWith('Harga Terbaru'));
+    expect(headers[priceIndex + 1]).toBe('Nilai Stok');
+    for (const name of ['Barang 1', 'Barang kosong', 'Barang pecahan']) {
+      const row = screen.getByText(name).closest('tr')!;
+      const cells = within(row).getAllByRole('cell');
+      expect(cells[priceIndex + 1].textContent).toBe('Rp 3.700.000');
+      expect(cells[priceIndex + 1].classList.contains('text-right')).toBe(true);
+    }
+  });
+
+  it('menampilkan angka yang sama pada daftar dan total detail untuk barang yang sama', async () => {
+    setup({}, { 'GET /api/v1/items/1': item });
+    const row = (await screen.findByText('Barang 1')).closest('tr')!;
+    const listValue = within(row).getByText('Rp 3.700.000').textContent;
+    const detail = render(<ItemReceiptDetail />);
+    const total = await detail.findByRole('rowheader', { name: 'Total Nilai Stok' });
+    const detailValue = within(total.closest('tr')!).getByRole('cell', { name: /Rp/ }).textContent;
+    expect(detailValue?.replace(/\s+/g, ' ')).toBe(listValue);
+  });
+
+  it('menampilkan Harga Terbaru dan Nilai Stok dengan awalan Rp serta rata kanan', async () => {
+    setup({});
+    const row = (await screen.findByText('Barang 1')).closest('tr');
+    const priceHeader = screen.getByRole('columnheader', { name: 'Harga Terbaru' });
+    expect(within(priceHeader).getByRole('button').classList.contains('justify-end')).toBe(true);
+    expect(screen.getByRole('columnheader', { name: 'Nilai Stok' }).classList.contains('text-right')).toBe(true);
+    expect(within(row!).getByText('Rp 1.000').closest('td')!.classList.contains('text-right')).toBe(true);
+    expect(within(row!).queryByText(/^per /)).toBeNull();
+  });
+
+  it('menampilkan tanggal harga dan menyembunyikannya saat mode edit', async () => {
+    setup({}, {}, { rows: [{ ...item, priceUpdatedAt: '2026-11-23' }] });
+    const row = (await screen.findByText('Barang 1')).closest('tr');
+    expect(within(row!).getByText('per 23-11-2026')).toBeTruthy();
+    fireEvent.click(screen.getByText('Mode Edit'));
+    await waitFor(() => expect(screen.getByLabelText('Harga Barang 1')).toBeTruthy());
+    expect(screen.getByLabelText('Harga Barang 1').classList.contains('text-right')).toBe(true);
+    expect(screen.queryByLabelText('Supplier Barang 1')).toBeNull();
+    expect(screen.queryByText('per 23-11-2026')).toBeNull();
+  });
+});
 
 describe('DataBarang superadmin: notifikasi kode saat kategori berubah', () => {
   it('menampilkan kode baru bila BE memberi kode baru', async () => {
@@ -51,73 +112,93 @@ describe('DataBarang superadmin: notifikasi kode saat kategori berubah', () => {
   });
 });
 
-describe('DataBarang superadmin: Ganti kode', () => {
-  afterEach(() => vi.restoreAllMocks());
+const openBulkMenu = () => fireEvent.click(screen.getByRole('button', { name: /Aksi Massal/ }));
+const closeBulkMenu = () => fireEvent.keyDown(document, { key: 'Escape' });
 
-  it('konfirmasi lalu memanggil recode dan menampilkan kode lama dan baru', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
-    const api = setup({}, { 'POST /api/v1/items/1/recode': { ...item, code: 'PER201', category: 'Permesinan' } });
-    await screen.findByText('Barang 1');
-    fireEvent.click(screen.getByRole('button', { name: 'Ganti kode' }));
-    expect(window.confirm).toHaveBeenCalledWith('Ganti kode LEM013? Label lama tidak bisa di-scan lagi. Cetak ulang label setelah ini.');
-    expect(await screen.findByText('Kode barang berubah dari LEM013 menjadi PER201.')).not.toBeNull();
-    expect(api.calls('POST /api/v1/items/1/recode')).toHaveLength(1);
+describe('DataBarang superadmin: detail penerimaan dummy', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    nav.push.mockClear();
   });
 
-  it('batal di konfirmasi tidak memanggil recode', async () => {
+  it('membuka detail sesuai baris yang diklik tanpa tombol Detail', async () => {
+    const second = { ...item, id: 2, code: 'LEM014', name: 'Barang 2', unit: 'lembar' };
+    setup({}, {}, { rows: [item, second] });
+    const row2 = (await screen.findByText('Barang 2')).closest('tr')!;
+    fireEvent.click(within(row2).getByText('LEM014'));
+    expect(nav.push).toHaveBeenCalledWith('/dashboard/superadmin/master/data-barang/2');
+    const row1 = (await screen.findByText('Barang 1')).closest('tr')!;
+    fireEvent.click(row1);
+    expect(nav.push).toHaveBeenCalledWith('/dashboard/superadmin/master/data-barang/1');
+    expect(screen.queryByRole('link', { name: /Detail/ })).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('membuka detail lewat klik atau Enter pada baris dengan item.view tanpa izin mengubah barang', async () => {
+    const user: AuthUser = { id: 1, username: 'u', email: 'u@x.id', roleId: 2, roleName: 'Staff', isSuperadmin: false, permissions: ['item.view'] };
+    setup({}, {}, { user });
+    const row = (await screen.findByText('Barang 1')).closest('tr')!;
+    fireEvent.click(row);
+    fireEvent.keyDown(row, { key: 'Enter' });
+    expect(nav.push).toHaveBeenCalledTimes(2);
+    expect(nav.push).toHaveBeenCalledWith('/dashboard/superadmin/master/data-barang/1');
+    expect(screen.queryByRole('columnheader', { name: 'Aksi' })).toBeNull();
+    expect(screen.queryByTitle('Sesuaikan stok')).toBeNull();
+    expect(screen.queryByTitle('Hapus barang (dobel/salah input)')).toBeNull();
+  });
+
+  it('tidak membuka detail saat baris diklik tanpa item.view', async () => {
+    const user: AuthUser = { id: 1, username: 'u', email: 'u@x.id', roleId: 2, roleName: 'Staff', isSuperadmin: false, permissions: ['item.adjust-stock'] };
+    setup({}, {}, { user });
+    const row = (await screen.findByText('Barang 1')).closest('tr')!;
+    fireEvent.click(row);
+    expect(nav.push).not.toHaveBeenCalled();
+    expect(screen.getByRole('columnheader', { name: 'Aksi' })).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Sesuaikan stok' })).not.toBeNull();
+  });
+
+  it('tidak menavigasi saat checkbox atau tombol aksi di dalam baris diklik', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(false);
-    const api = setup({});
+    setup({}, {}, { rows: [item] });
+    const row = (await screen.findByText('Barang 1')).closest('tr')!;
+    fireEvent.click(within(row).getByLabelText('Pilih Barang 1'));
+    fireEvent.click(rowAction('Barang 1', 'Hapus barang'));
+    fireEvent.click(rowAction('Barang 1', 'Sesuaikan stok'));
+    expect(nav.push).not.toHaveBeenCalled();
+  });
+
+  it('tidak menavigasi saat teks atau latar modal Stok minimum diklik', async () => {
+    setup({});
+    const row = (await screen.findByText('Barang 1')).closest('tr')!;
+    fireEvent.click(within(row).getByLabelText('Atur stok minimum Barang 1'));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByText('Barang 1'));
+    fireEvent.click(dialog.parentElement!);
+    expect(nav.push).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByText('Batal'));
+    fireEvent.click((await screen.findByText('LEM013')).closest('tr')!);
+    expect(nav.push).toHaveBeenCalledWith('/dashboard/superadmin/master/data-barang/1');
+  });
+
+  it('tidak menavigasi saat latar pratinjau foto diklik', async () => {
+    setup({}, {}, { rows: [{ ...item, photo: { thumb: '/thumb.jpg', display: '/display.jpg' } }] });
     await screen.findByText('Barang 1');
-    fireEvent.click(screen.getByRole('button', { name: 'Ganti kode' }));
-    expect(window.confirm).toHaveBeenCalled();
-    await new Promise((r) => setTimeout(r, 0));
-    expect(api.calls('POST /api/v1/items/1/recode')).toHaveLength(0);
+    fireEvent.click(screen.getByTitle('Lihat foto Barang 1'));
+    expect(nav.push).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('dialog', { name: 'Foto Barang 1' }));
+    expect(nav.push).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog', { name: 'Foto Barang 1' })).toBeNull();
+    fireEvent.click((await screen.findByText('LEM013')).closest('tr')!);
+    expect(nav.push).toHaveBeenCalledWith('/dashboard/superadmin/master/data-barang/1');
   });
 });
 
-describe('DataBarang superadmin: Ganti Kode Massal', () => {
-  afterEach(() => vi.restoreAllMocks());
-  const item2 = { ...item, id: 2, code: 'LEM014', name: 'Barang 2' };
-  const recoded = {
-    items: [
-      { id: 1, oldCode: 'LEM013', newCode: 'PER201' },
-      { id: 2, oldCode: 'LEM014', newCode: 'PER202' },
-    ],
-  };
-
-  it('konfirmasi lalu memanggil recode massal dan menampilkan daftar perubahan', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
-    const api = setup({}, { 'POST /api/v1/items/recode/bulk': recoded }, { rows: [item, item2] });
-    await screen.findByText('Barang 1');
-    const bulk = screen.getByRole('button', { name: 'Ganti Kode Massal (0)' });
-    expect((bulk as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByLabelText('Pilih Barang 1'));
-    fireEvent.click(screen.getByLabelText('Pilih Barang 2'));
-    fireEvent.click(screen.getByRole('button', { name: 'Ganti Kode Massal (2)' }));
-    expect(window.confirm).toHaveBeenCalledWith('Ganti kode 2 barang? Label lama tidak bisa di-scan lagi. Cetak ulang label setelah ini.');
-    expect(await screen.findByText('2 kode barang diganti.')).not.toBeNull();
-    expect(screen.getByText('LEM013 → PER201')).not.toBeNull();
-    expect(screen.getByText('LEM014 → PER202')).not.toBeNull();
-    expect(api.calls('POST /api/v1/items/recode/bulk')[0].body).toEqual({ itemIds: [1, 2] });
-    expect(screen.getByRole('button', { name: 'Ganti Kode Massal (0)' })).not.toBeNull();
-  });
-
-  it('batal di konfirmasi tidak memanggil recode massal', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(false);
-    const api = setup({}, { 'POST /api/v1/items/recode/bulk': recoded }, { rows: [item, item2] });
-    await screen.findByText('Barang 1');
-    fireEvent.click(screen.getByLabelText('Pilih Barang 1'));
-    fireEvent.click(screen.getByRole('button', { name: 'Ganti Kode Massal (1)' }));
-    expect(window.confirm).toHaveBeenCalled();
-    await new Promise((r) => setTimeout(r, 0));
-    expect(api.calls('POST /api/v1/items/recode/bulk')).toHaveLength(0);
-  });
-
+describe('DataBarang superadmin: aksi massal non-superadmin', () => {
   it('tidak tampil untuk pengguna non-superadmin', async () => {
     const user: AuthUser = { id: 1, username: 'u', email: 'u@x.id', roleId: 2, roleName: 'Staff', isSuperadmin: false, permissions: [] };
     setup({}, {}, { user });
     await screen.findByText('Barang 1');
-    expect(screen.queryByRole('button', { name: /Ganti Kode Massal/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Aksi Massal/ })).toBeNull();
   });
 });
 
@@ -129,26 +210,25 @@ describe('DataBarang superadmin: Hapus', () => {
     setup({}, { 'DELETE /api/v1/items/1': fail(409, 'Still in use by other data') });
     await screen.findByText('Barang 1');
     expect(screen.queryByRole('button', { name: /Hapus Massal/ })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Hapus' }));
+    fireEvent.click(rowAction('Barang 1', 'Hapus barang'));
     expect(window.confirm).toHaveBeenCalledWith('Hapus barang "Barang 1" (LEM013)? Tindakan ini tidak bisa dibatalkan.');
     expect(await screen.findByText('Barang "Barang 1" tidak bisa dihapus karena sudah dipakai transaksi.')).not.toBeNull();
   });
 });
 
 describe('DataBarang superadmin: pilih semua barang', () => {
-  it('memilih semua barang dari semua halaman lalu aksi massal memakai semuanya', async () => {
+  it('checkbox header memilih semua barang terfilter lalu mengosongkan pilihan', async () => {
     const item2 = { ...item, id: 2, code: 'LEM014', name: 'Barang 2' };
-    // halaman tabel (pageSize 20) hanya berisi Barang 1; total 2
-    setup({}, {
-      'GET /api/v1/items': (r: { query: URLSearchParams }) =>
-        r.query.get('pageSize') === '100' ? paged([item, item2]) : paged([item], { total: 2 }),
-    });
+    setup({}, { 'GET /api/v1/items': paged([item, item2], { total: 2 }) });
     await screen.findByText('Barang 1');
-    fireEvent.click(screen.getByLabelText('Pilih semua barang di halaman ini'));
-    fireEvent.click(screen.getByRole('button', { name: 'Pilih semua 2 barang' }));
-    expect(await screen.findByRole('button', { name: 'Ganti Kode Massal (2)' })).not.toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Batalkan pilihan' }));
-    expect(screen.getByRole('button', { name: 'Ganti Kode Massal (0)' })).not.toBeNull();
+    fireEvent.click(screen.getByLabelText('Pilih semua barang'));
+    expect(await screen.findByRole('button', { name: 'Aksi Massal (2)' })).not.toBeNull();
+    openBulkMenu();
+    expect(screen.queryByRole('menuitem', { name: 'Ganti Kode Massal' })).toBeNull();
+    closeBulkMenu();
+    // klik kedua pada checkbox header mengosongkan pilihan
+    fireEvent.click(screen.getByLabelText('Pilih semua barang'));
+    await waitFor(() => expect((screen.getByLabelText('Pilih semua barang') as HTMLInputElement).checked).toBe(false));
   });
 });
 
@@ -166,15 +246,103 @@ describe('DataBarang superadmin: Hapus Semua (sementara)', () => {
     });
     await screen.findByText('Barang 1');
     const prompt = vi.spyOn(window, 'prompt').mockReturnValue('hapus');
-    fireEvent.click(screen.getByRole('button', { name: 'Hapus Semua (2)' }));
+    openBulkMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Hapus Semua (2)' }));
     expect(prompt).toHaveBeenCalled();
     await new Promise((r) => setTimeout(r, 0));
     expect(api.calls('DELETE /api/v1/items/1')).toHaveLength(0);
 
     prompt.mockReturnValue('HAPUS SEMUA');
-    fireEvent.click(screen.getByRole('button', { name: 'Hapus Semua (2)' }));
+    openBulkMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Hapus Semua (2)' }));
     expect(await screen.findByText('1 barang dihapus. 1 barang dilewati karena sudah dipakai transaksi.')).not.toBeNull();
     expect(api.calls('DELETE /api/v1/items/1')).toHaveLength(1);
     expect(api.calls('DELETE /api/v1/items/2')).toHaveLength(1);
+  });
+});
+
+describe('DataBarang superadmin: Sesuaikan Stok', () => {
+  it('retry setelah gagal memakai Idempotency-Key yang sama; penyesuaian berikutnya memakai key baru', async () => {
+    let n = 0;
+    const api = setup({}, { 'PATCH /api/v1/items/1/stock': () => (++n === 1 ? fail(500, 'timeout') : item) }, { user: { id: 1, username: 'u', email: 'u@x.id', roleId: 1, roleName: 'SA', isSuperadmin: true, permissions: [] } });
+    await screen.findByText('Barang 1');
+    fireEvent.click(rowAction('Barang 1', 'Sesuaikan stok'));
+    fireEvent.change(screen.getByPlaceholderText('Contoh: 10 atau -5'), { target: { value: '10' } });
+    fireEvent.change(screen.getByPlaceholderText(/Contoh: Penerimaan/), { target: { value: 'koreksi' } });
+    fireEvent.click(screen.getByText('Simpan'));
+    await screen.findByText('timeout');
+    fireEvent.click(screen.getByText('Simpan'));
+    await waitFor(() => expect(screen.queryByText('Simpan')).toBeNull());
+    const [a, b] = api.calls('PATCH /api/v1/items/1/stock');
+    expect(a.headers.get('Idempotency-Key')).toBeTruthy();
+    expect(b.headers.get('Idempotency-Key')).toBe(a.headers.get('Idempotency-Key'));
+
+    await screen.findByText('Barang 1');
+    fireEvent.click(rowAction('Barang 1', 'Sesuaikan stok'));
+    fireEvent.change(screen.getByPlaceholderText('Contoh: 10 atau -5'), { target: { value: '10' } });
+    fireEvent.change(screen.getByPlaceholderText(/Contoh: Penerimaan/), { target: { value: 'koreksi' } });
+    fireEvent.click(screen.getByText('Simpan'));
+    await waitFor(() => expect(api.calls('PATCH /api/v1/items/1/stock')).toHaveLength(3));
+    expect(api.calls('PATCH /api/v1/items/1/stock')[2].headers.get('Idempotency-Key')).not.toBe(a.headers.get('Idempotency-Key'));
+  });
+});
+
+describe('DataBarang superadmin: pemetaan supplier massal', () => {
+  const second = { ...item, id: 2, name: 'Barang 2', supplierId: null, supplierName: null };
+  const routes = {
+    'GET /api/v1/items': paged([item, second]),
+    'GET /api/v1/locations': paged([{ id: 1, code: 'A01', rackName: 'A', rackNumber: '01' }]),
+    'GET /api/v1/suppliers': paged([{ id: 7, name: 'PT Kayu' }, { id: 8, name: 'CV Baja' }]),
+    'GET /api/v1/items/categories': [{ id: 1, name: 'Lembaran' }],
+    'GET /api/v1/items/units': [{ id: 1, name: 'pcs' }],
+    'PUT /api/v1/items/1/suppliers': { ...item, supplierId: 7 },
+    'PUT /api/v1/items/2/suppliers': { ...second, supplierId: 7 },
+  };
+
+  it('memetakan barang yang dicentang ke supplier', async () => {
+    const api = installFakeApi(routes);
+    render(<DataBarangGudang />);
+    await screen.findByText('Barang 1');
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Pilih Barang 1' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Pilih Barang 2' }));
+    openBulkMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Edit Supplier' }));
+    const dialog = within(screen.getByRole('dialog'));
+    fireEvent.click(dialog.getByRole('button', { name: 'Supplier' }));
+    fireEvent.click(dialog.getByRole('option', { name: 'PT Kayu' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Supplier' }));
+    fireEvent.click(dialog.getByRole('option', { name: 'CV Baja' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Tinjau 2 Barang' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Simpan 2 Barang' }));
+
+    await waitFor(() => expect(api.calls('PUT /api/v1/items/2/suppliers')).toHaveLength(1));
+    expect(api.calls('PUT /api/v1/items/1/suppliers')[0].body).toEqual({ supplierIds: [7, 8] });
+    expect(api.calls('PUT /api/v1/items/2/suppliers')[0].body).toEqual({ supplierIds: [7, 8] });
+    expect(await screen.findByText('2 barang dipetakan ke PT Kayu, CV Baja.')).not.toBeNull();
+  });
+
+  it('menyembunyikan aksi massal tanpa izin apa pun', async () => {
+    installFakeApi(routes);
+    const user: AuthUser = { id: 1, username: 'u', email: 'u@x.id', roleId: 2, roleName: 'Staff', isSuperadmin: false, permissions: ['item.update'] };
+    render(<AuthUserProvider user={user}><DataBarangGudang /></AuthUserProvider>);
+    await screen.findByText('Barang 1');
+    expect(screen.queryByRole('button', { name: /Aksi Massal/ })).toBeNull();
+  });
+
+  it('menampilkan checkbox dan Edit Supplier tanpa item.upload-photo', async () => {
+    installFakeApi(routes);
+    const user: AuthUser = { id: 1, username: 'u', email: 'u@x.id', roleId: 2, roleName: 'Staff', isSuperadmin: false, permissions: ['item.update', 'item.set-supplier'] };
+    render(<AuthUserProvider user={user}><DataBarangGudang /></AuthUserProvider>);
+    await screen.findByText('Barang 1');
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Pilih Barang 1' }));
+    openBulkMenu();
+    expect((screen.getByRole('menuitem', { name: 'Edit Supplier' }) as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.queryByRole('menuitem', { name: 'Pasang Foto Massal' })).toBeNull();
+    expect(screen.queryByRole('menuitem', { name: 'Ganti Kode Massal' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Edit Supplier' }));
+    expect(screen.getByRole('dialog')).not.toBeNull();
   });
 });

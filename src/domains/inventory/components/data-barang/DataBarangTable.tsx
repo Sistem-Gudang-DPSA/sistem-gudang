@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react';
 import SortableTh, { type Sort } from '@/shared/components/SortableTh';
+import ScrollableTable, { STICKY_HEAD_CLASS } from '@/shared/components/ScrollableTable';
+import SelectAllCheckbox from '@/shared/components/SelectAllCheckbox';
 import ItemPhoto from '@/domains/inventory/components/ItemPhoto';
+import { displayDate } from '@/domains/inventory/date';
 import type { ItemListRow } from '@/domains/inventory/types';
 
 export type BarangColumn = {
@@ -8,13 +11,13 @@ export type BarangColumn = {
   sortKey?: string;
   align?: 'left' | 'right' | 'center';
   tdClassName?: string;
-  // tanpa cell hanya kepala kolom; dipakai PPIC untuk header "Stok & Satuan" yang tidak punya sel
+  // tanpa cell hanya kepala kolom
   cell?: (item: ItemListRow, index: number) => ReactNode;
 };
 
 export type BarangSelection = {
   selected: Map<number, ItemListRow>;
-  allOnPage: boolean;
+  allSelected: boolean;
   onToggleRow: (item: ItemListRow) => void;
   onToggleAll: () => void;
   checkboxClassName?: string;
@@ -24,38 +27,46 @@ export type BarangSelection = {
 type Props = {
   rows: ItemListRow[];
   loading: boolean;
-  colSpan: number;
   columns: BarangColumn[];
   sort: Sort;
   onSort: (by: string) => void;
-  numberOffset?: number;
   photo: { canUpload: boolean; onUploaded?: () => void };
   selection?: BarangSelection;
   rowActions?: (item: ItemListRow) => ReactNode;
+  // Klik baris untuk membuka detail; kontrol dan overlay di dalam baris tidak memicu navigasi.
+  onRowClick?: (item: ItemListRow) => void;
   rowClassName: (item: ItemListRow, index: number) => string;
   tbodyClassName?: string;
 };
 
 // Tabel Data Barang: kolom No, Foto, kolom per peran, dan Aksi. Kolom centang hanya bila `selection` diisi.
-export default function DataBarangTable({ rows, loading, colSpan, columns, sort, onSort, numberOffset = 0, photo, selection, rowActions, rowClassName, tbodyClassName }: Props) {
+export default function DataBarangTable({ rows, loading, columns, sort, onSort, photo, selection, rowActions, onRowClick, rowClassName, tbodyClassName }: Props) {
+  const colSpan = columns.length + 2 + Number(!!selection) + Number(!!rowActions);
   return (
-    <div className="overflow-x-auto">
+    <ScrollableTable ariaLabel="Tabel Data Barang">
       <table className="w-full text-left text-sm whitespace-nowrap">
-        <thead className="bg-gray-50/80 text-gray-600 font-semibold border-b border-gray-100">
+        <thead className={`${STICKY_HEAD_CLASS} bg-gray-50 text-gray-600 font-semibold border-b border-gray-100`}>
           <tr>
             {selection && (
-              <th scope="col" className="px-4 py-4">
-                <input type="checkbox" aria-label="Pilih semua barang di halaman ini" checked={selection.allOnPage} disabled={!!selection.disableAllWhenEmpty && rows.length === 0} onChange={selection.onToggleAll} className={selection.checkboxClassName} />
+              <th scope="col" className="px-4 py-3">
+                <SelectAllCheckbox
+                  ariaLabel="Pilih semua barang"
+                  checked={selection.allSelected}
+                  indeterminate={rows.some((item) => selection.selected.has(item.id))}
+                  disabled={!!selection.disableAllWhenEmpty && rows.length === 0}
+                  onChange={selection.onToggleAll}
+                  className={selection.checkboxClassName}
+                />
               </th>
             )}
-            <th scope="col" className="px-6 py-4">No</th>
-            <th scope="col" className="px-6 py-4">Foto</th>
+            <th scope="col" className="px-6 py-3">No</th>
+            <th scope="col" className="px-6 py-3">Foto</th>
             {columns.map((col) => col.sortKey ? (
               <SortableTh key={col.label} label={col.label} sortKey={col.sortKey} sort={sort} onSort={onSort} align={col.align} />
             ) : (
-              <th key={col.label} scope="col" className="px-6 py-4">{col.label}</th>
+              <th key={col.label} scope="col" className={`px-6 py-3 ${col.align === 'right' ? 'text-right' : col.align === 'center' ? 'text-center' : ''}`}>{col.label}</th>
             ))}
-            {rowActions && <th scope="col" className="px-6 py-4 text-center">Aksi</th>}
+            {rowActions && <th scope="col" className="px-6 py-3 text-center">Aksi</th>}
           </tr>
         </thead>
         <tbody className={tbodyClassName}>
@@ -66,25 +77,38 @@ export default function DataBarangTable({ rows, loading, colSpan, columns, sort,
             <tr><td colSpan={colSpan} className="px-6 py-6 text-center text-gray-400">Belum ada data barang.</td></tr>
           )}
           {!loading && rows.map((item, index) => (
-            <tr key={item.id} className={rowClassName(item, index)}>
+            <tr
+              key={item.id}
+              className={rowClassName(item, index)}
+              tabIndex={onRowClick ? 0 : undefined}
+              onClick={onRowClick ? (event) => {
+                if ((event.target as Element).closest('button, a, input, select, textarea, label, [data-row-click-ignore]')) return;
+                onRowClick(item);
+              } : undefined}
+              onKeyDown={onRowClick ? (event) => {
+                if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
+                event.preventDefault();
+                onRowClick(item);
+              } : undefined}
+            >
               {selection && (
-                <td className="px-4 py-4">
+                <td className="px-4 py-3">
                   <input type="checkbox" aria-label={`Pilih ${item.name}`} checked={selection.selected.has(item.id)} onChange={() => selection.onToggleRow(item)} className={selection.checkboxClassName} />
                 </td>
               )}
-              <td className="px-6 py-4 text-gray-500">{numberOffset + index + 1}</td>
-              <td className="px-6 py-4">
+              <td className="px-6 py-3 text-gray-500">{index + 1}</td>
+              <td className="px-6 py-3">
                 <ItemPhoto item={item} canUpload={photo.canUpload} onUploaded={photo.onUploaded} />
               </td>
               {columns.map((col) => col.cell && (
-                <td key={col.label} className={col.tdClassName ?? 'px-6 py-4'}>{col.cell(item, index)}</td>
+                <td key={col.label} className={col.tdClassName ?? 'px-6 py-3'}>{col.cell(item, index)}</td>
               ))}
-              {rowActions && <td className="px-6 py-4 text-center">{rowActions(item)}</td>}
+              {rowActions && <td className="px-6 py-3 text-center">{rowActions(item)}</td>}
             </tr>
           ))}
         </tbody>
       </table>
-    </div>
+    </ScrollableTable>
   );
 }
 
@@ -123,6 +147,16 @@ export function SupplierCell({ name }: { name: string }) {
         {name.charAt(0)}
       </div>
       <span>{name}</span>
+    </div>
+  );
+}
+
+// Harga terbaru, dengan tanggal harga menempel di baris kedua bila backend mengirimnya.
+export function HargaCell({ price, updatedAt, currency = false }: { price: number; updatedAt?: string | null; currency?: boolean }) {
+  return (
+    <div className="flex flex-col">
+      <span>{currency ? 'Rp ' : ''}{price.toLocaleString('id-ID')}</span>
+      {updatedAt && <span className="text-xs text-gray-400">per {displayDate(updatedAt)}</span>}
     </div>
   );
 }

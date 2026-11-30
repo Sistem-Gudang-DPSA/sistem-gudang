@@ -9,12 +9,12 @@ import BatalkanTransaksi, { BadgeDibatalkan, InfoPembatalan } from './BatalkanTr
 import type { OutboundRow, RecipientType } from '@/domains/inventory/types';
 import { ApiError } from '@/shared/lib/api-client';
 import { useApiData } from '@/shared/lib/use-api-data';
-import Pagination from '@/shared/components/Pagination';
+import { fetchAllPagesResult } from '@/shared/lib/fetch-all';
+import ScrollableTable, { STICKY_HEAD_CLASS } from '@/shared/components/ScrollableTable';
+import TableFooter from '@/shared/components/TableFooter';
 import SortableTh, { useSort } from '@/shared/components/SortableTh';
 import { ExportExcellButton, PrintPdfButton } from '@/shared/components/Tombol';
 import { cetakHtml } from '@/shared/lib/print-html';
-
-const PAGE_SIZE = 20;
 
 const RECIPIENT_LABEL: Record<RecipientType, string> = {
     PRODUKSI: 'Tukang / Produksi',
@@ -42,15 +42,11 @@ export default function LaporanBarangKeluar() {
     };
 
     const { sort, toggle, params: sortParams } = useSort();
-    // a filter or sort change starts again from page 1
     const filterKey = JSON.stringify({ ...filters, ...sortParams });
-    const [pageState, setPageState] = useState({ key: filterKey, page: 1 });
-    const page = pageState.key === filterKey ? pageState.page : 1;
-    const setPage = (next: number) => setPageState({ key: filterKey, page: next });
 
     const { data: report, loading, error, reload } = useApiData(
-        () => getOutboundReport({ ...filters, ...sortParams, page, pageSize: PAGE_SIZE }),
-        `${filterKey}|${page}`,
+        () => fetchAllPagesResult((page, pageSize) => getOutboundReport({ ...filters, ...sortParams, page, pageSize })),
+        `${filterKey}|all`,
         'Gagal memuat laporan barang keluar.',
     );
 
@@ -106,7 +102,7 @@ export default function LaporanBarangKeluar() {
                 .meta { font-size: 12px; margin: 0 0 12px; color: #444; }
                 .summary { font-size: 12px; margin: 0 0 12px; }
                 .summary span { margin-right: 24px; }
-                table { width: 100%; border-collapse: collapse; font-size: 11px; }
+                table { width: calc(100% - 2mm); border-collapse: collapse; font-size: 11px; }
                 th, td { border: 1px solid #999; padding: 6px 8px; text-align: left; vertical-align: top; }
                 th { background: #eee; }
                 thead { display: table-header-group; }
@@ -116,11 +112,11 @@ export default function LaporanBarangKeluar() {
                 </style>
             </head>
             <body>
-                <h1>Rekap Barang Keluar (halaman ini)</h1>
+                <h1>Rekap Barang Keluar</h1>
                 <p class="meta">Periode: ${escapeHtml(periodeText)} &nbsp;|&nbsp; Penerima: ${escapeHtml(penerimaText)}${searchQuery ? ` &nbsp;|&nbsp; Pencarian: ${escapeHtml(searchQuery)}` : ''
             }</p>
                 <p class="summary">
-                <span><b>Total:</b> ${totalTransaksi.toLocaleString('id-ID')} Transaksi</span>
+                <span><b>Total:</b> ${rows.length.toLocaleString('id-ID')} Transaksi / ${totalQty.toLocaleString('id-ID')} Qty</span>
                 </p>
                 <table>
                 <thead>
@@ -145,14 +141,15 @@ export default function LaporanBarangKeluar() {
     };
 
     const rows = report?.rows ?? [];
-    // The API splits the count per warehouse; only Gudang Bahan Baku exists so far, so show the total.
-    const totalTransaksi = Object.values(report?.summary ?? {}).reduce((sum, n) => sum + n, 0);
+    // report.summary ignores the recipient filter, report.total follows every filter, so the card uses total.
+    const totalTransaksi = report?.total ?? 0;
     // The table shows one row per item line, the API returns one row per transaction.
+    const totalQty = rows.reduce((sum, trx) => sum + trx.lines.reduce((s, l) => s + l.qty, 0), 0);
     const tableRows = rows.flatMap((trx, trxIndex) =>
         trx.lines.map((line, lineIndex) => ({
             trx,
             line,
-            no: (page - 1) * PAGE_SIZE + trxIndex + 1,
+            no: trxIndex + 1,
             firstLine: lineIndex === 0,
         })),
     );
@@ -234,16 +231,17 @@ export default function LaporanBarangKeluar() {
                     </div>
                 </div>
                 {actionError && <p className="px-4 pb-2 text-sm text-red-500">{actionError}</p>}
+                <ScrollableTable className="border-t border-gray-100" ariaLabel="Tabel rekap barang keluar">
                 <table className="min-w-full divide-y divide-gray-200 text-sm">
-                    <thead className="bg-gray-100 font-semibold text-gray-700">
+                    <thead className={`${STICKY_HEAD_CLASS} bg-gray-100 font-semibold text-gray-700`}>
                         <tr>
-                            <th className="px-4 py-3 text-center w-12">No</th>
-                            <th className="px-4 py-3 text-left">Informasi Barang</th>
-                            <SortableTh label="Tujuan / Penerima" sortKey="clientName" sort={sort} onSort={toggle} className="px-4 py-3" align="left" />
-                            <SortableTh label="SPK" sortKey="spk" sort={sort} onSort={toggle} className="px-4 py-3" align="right" />
-                            <SortableTh label="Tanggal" sortKey="date" sort={sort} onSort={toggle} className="px-4 py-3" align="center" />
-                            <th className="px-4 py-3 text-center">Jumlah</th>
-                            <th className="px-4 py-3 text-center print:hidden">Aksi</th>
+                            <th className="px-4 py-2 text-center w-12">No</th>
+                            <th className="px-4 py-2 text-left">Informasi Barang</th>
+                            <SortableTh label="Tujuan / Penerima" sortKey="clientName" sort={sort} onSort={toggle} className="px-4 py-2" align="left" />
+                            <SortableTh label="SPK" sortKey="spk" sort={sort} onSort={toggle} className="px-4 py-2" align="right" />
+                            <SortableTh label="Tanggal" sortKey="date" sort={sort} onSort={toggle} className="px-4 py-2" align="center" />
+                            <th className="px-4 py-2 text-center">Jumlah</th>
+                            <th className="px-4 py-2 text-center print:hidden">Aksi</th>
                         </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-200">
@@ -275,22 +273,22 @@ export default function LaporanBarangKeluar() {
                             tableRows.map(({ trx, line, no, firstLine }, index) => (
                                 <tr key={`${trx.id}-${index}`} className="hover:bg-gray-50 transition-colors">
                                     {firstLine && (
-                                        <td rowSpan={trx.lines.length} className="px-4 py-3 text-center text-gray-500 align-top">{no}</td>
+                                        <td rowSpan={trx.lines.length} className="px-4 py-2 text-center text-gray-500 align-top">{no}</td>
                                     )}
-                                    <td className="px-4 py-3">
+                                    <td className="px-4 py-2">
                                         <span className="font-medium text-gray-900">{line.itemName}</span>
                                         <span className="block text-xs font-mono text-gray-500">
                                             {line.itemCode ?? '-'}{line.locationCode ? ` (${line.locationCode})` : ''}
                                         </span>
                                     </td>
-                                    <td className="px-4 py-3">
+                                    <td className="px-4 py-2">
                                         <span className="font-medium text-gray-900">{RECIPIENT_LABEL[trx.recipientType]}</span>
                                         <span className="block text-xs text-gray-500">{trx.clientName}{line.pic ? ` - PIC ${line.pic}` : ''}</span>
                                     </td>
-                                    <td className="px-4 py-3 text-right font-mono font-semibold text-blue-600">{trx.spk}{firstLine && <span className="block"><BadgeDibatalkan row={trx} /></span>}</td>
-                                    <td className="px-4 py-3 text-center text-gray-700">{displayDate(trx.date)}</td>
-                                    <td className="px-4 py-3 text-center font-bold text-gray-800">{line.qty}</td>
-                                    <td className="px-4 py-3 text-center print:hidden">
+                                    <td className="px-4 py-2 text-right font-mono font-semibold text-blue-600">{trx.spk}{firstLine && <span className="block"><BadgeDibatalkan row={trx} /></span>}</td>
+                                    <td className="px-4 py-2 text-center text-gray-700">{displayDate(trx.date)}</td>
+                                    <td className="px-4 py-2 text-center font-bold text-gray-800">{line.qty}</td>
+                                    <td className="px-4 py-2 text-center print:hidden">
                                         <button
                                             onClick={() => setSelectedDetail(trx)}
                                             className="flex-1 lg:flex-none flex items-center justify-center gap-2 text-blue-600 hover:text-blue-800 font-medium text-xs bg-blue-50 hover:bg-blue-100 px-2.5 py-1.5 rounded border border-blue-200 transition-colors"
@@ -304,8 +302,11 @@ export default function LaporanBarangKeluar() {
                         )}
                     </tbody>
                 </table>
+                </ScrollableTable>
 
-                <Pagination page={page} pageSize={PAGE_SIZE} total={report?.total ?? 0} onPageChange={setPage} />
+                <div className="px-4 pb-4">
+                    <TableFooter total={report?.total ?? rows.length} unit="transaksi" />
+                </div>
             </div>
 
             {selectedDetail && (

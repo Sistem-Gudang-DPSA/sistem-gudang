@@ -1,3 +1,10 @@
+export interface ItemSupplier {
+  id: number;
+  name: string;
+  remainingStock?: number | null;
+  price?: number | null;
+}
+
 export interface Item {
   id: number;
   // kode internal, dibuat dari lokasi; null sampai barang punya lokasi
@@ -9,9 +16,14 @@ export interface Item {
   category: string;
   unit: string;
   price: number;
+  // Tanggal harga terakhir menempel. Belum ada di response GET /items; opsional
+  // agar UI tetap aman sebelum backend mengirimkannya.
+  priceUpdatedAt?: string | null;
   stock: number;
+  minimumStock?: number | null;
   locationId: number | null;
   supplierId: number | null;
+  suppliers?: ItemSupplier[];
   // Path relatif foto barang (dilayani lewat fileUrl); null bila belum ada foto.
   photo?: { thumb: string; display: string } | null;
   createdAt: string | null;
@@ -70,6 +82,7 @@ export interface ItemFilterParams {
 }
 
 export interface UpdateItemInput {
+  minimumStock?: number | null;
   name?: string;
   detail?: string | null;
   category?: string;
@@ -129,6 +142,8 @@ export interface CreateInboundInput {
   date: string;
   source?: "SUPPLIER" | "PRODUKSI";
   supplierId?: number;
+  purchaseOrderId?: number;
+  purchaseOrderLineId?: number;
   qtyArrived: number;
   qtyPurchased?: number;
   statusQc: StatusQc;
@@ -137,8 +152,11 @@ export interface CreateInboundInput {
   notes?: string;
 }
 
+// SUPPLIER lines point at the submitted PO line; supplier, price and SPK come from there.
 export interface InboundBatchLine {
   itemId: number;
+  purchaseOrderId: number;
+  purchaseOrderLineId: number;
   qtyArrived: number;
   statusQc: StatusQc;
   qtyPurchased?: number;
@@ -170,6 +188,8 @@ export interface InboundReport {
   page: number;
   pageSize: number;
   summary: { total: number; supplier: number; produksi: number; klien: number; qtyTotal: number; qtySupplier: number; qtyProduksi: number; qtyKlien: number };
+  // same shape, follows every filter incl. source, so it matches the table
+  filteredSummary?: { total: number; supplier: number; produksi: number; klien: number; qtyTotal: number; qtySupplier: number; qtyProduksi: number; qtyKlien: number };
 }
 
 export type WarehouseType = "BAHAN_BAKU" | "WIP" | "BARANG_JADI";
@@ -235,13 +255,18 @@ export interface OutboundReport {
   page: number;
   pageSize: number;
   summary: { bahanBaku: number; wip: number; barangJadi: number };
+  filteredSummary?: { bahanBaku: number; wip: number; barangJadi: number };
 }
+
+export type StockOpnameStatus = "OPEN" | "SUBMITTED" | "POSTED";
 
 export interface StockOpnameRow {
   id: number;
   month: number;
   year: number;
   notes: string | null;
+  status?: StockOpnameStatus;
+  progress?: { filled: number; total: number };
   createdBy: number;
   createdAt: string;
   lineCount: number;
@@ -253,15 +278,18 @@ export interface StockOpnameLine {
   itemName: string;
   category: string;
   unit: string;
-  systemQty: number;
-  physicalQty: number;
-  difference: number;
-  systemPrice: number;
-  physicalPrice: number;
+  // Null for Gudang: system figures stay hidden from the counting form.
+  systemQty: number | null;
+  physicalQty: number | null;
+  difference: number | null;
+  systemPrice: number | null;
+  physicalPrice: number | null;
   note: string | null;
 }
 
 export interface StockOpnameDetail extends Omit<StockOpnameRow, "lineCount"> {
+  status: StockOpnameStatus;
+  progress: { filled: number; total: number };
   lines: StockOpnameLine[];
 }
 
@@ -273,11 +301,65 @@ export interface StockOpnameListParams extends SortParams {
   year?: number;
 }
 
-export interface CreateStockOpnameInput {
+export interface OpenStockOpnameInput {
+  month: number;
+  year: number;
+}
+
+export interface SaveStockOpnameLinesInput {
+  lines: { itemId: number; physicalQty: number | null; note?: string }[];
+}
+
+export type StockReconciliationStatus = "DRAFT" | "POSTED";
+
+export interface StockReconciliationRow {
+  id: number;
+  month: number;
+  year: number;
+  status: StockReconciliationStatus;
+  lineCount?: number;
+  notes?: string | null;
+  createdBy?: number;
+  createdAt?: string;
+  postedBy?: number | null;
+  postedByName?: string | null;
+  postedAt?: string | null;
+}
+
+export interface StockReconciliationLine {
+  itemId: number;
+  itemCode: string | null;
+  itemName: string;
+  unit: string;
+  category: string;
+  systemQty: number | null;
+  physicalQty: number | null;
+  difference: number | null;
+  unitPrice: number | null;
+  reviewedSystemQty?: number | null;
+  note?: string | null;
+}
+
+export interface StockReconciliationDetail extends StockReconciliationRow {
+  lines: StockReconciliationLine[];
+}
+
+export type StockReconciliationSuggestion = StockReconciliationLine;
+
+export interface StockReconciliationListParams extends SortParams {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  month?: number;
+  year?: number;
+  status?: StockReconciliationStatus;
+}
+
+export interface SaveStockReconciliationInput {
   month: number;
   year: number;
   notes?: string;
-  lines: { itemId: number; physicalQty: number; note?: string }[];
+  lines: { itemId: number; physicalQty: number; reviewedSystemQty?: number; note?: string }[];
 }
 
 export type MaterialRequestStatus = "PENDING" | "PROSES" | "SELESAI";

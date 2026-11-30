@@ -5,6 +5,7 @@ export interface Supplier {
   bank: string;
   npwp: string;
   phone: string;
+  pic?: string;
   address: string;
   pajak: Pajak;
 }
@@ -27,6 +28,10 @@ export interface SupplierPriceRow {
 export interface SupplierPrices {
   supplierId: number;
   supplierName: string;
+  supplierAddress?: string;
+  supplierPhone?: string;
+  supplierNpwp?: string;
+  supplierBank?: string;
   pajak: Pajak;
   tahun: number;
   rows: SupplierPriceRow[];
@@ -39,6 +44,8 @@ export interface SupplierPriceChange {
 }
 
 export interface PurchaseOrderLineInput {
+  // Index baris pada permintaan pembelian; dipakai backend untuk menandai baris yang sudah dipesan.
+  lineIndex?: number;
   kodeBarang: string;
   namaBarang: string;
   satuan: string;
@@ -47,12 +54,24 @@ export interface PurchaseOrderLineInput {
   diskon: number;
 }
 
-// Editing replaces the lines wholesale; supplier, request and nomorPo cannot change (BE answers 400).
+// `noSpk` is stored by the backend from the approved request line. It is read-only in the FE.
+export interface PurchaseOrderLine extends PurchaseOrderLineInput {
+  // Database id of the line; inbound sends it as purchaseOrderLineId.
+  id: number;
+  itemId?: number | null;
+  noSpk?: string | null;
+  qtyReceived?: number;
+  sisa?: number;
+  receipts?: { inboundId: number; date: string; qtyArrived: number; statusQc: string | null; referenceNo: string | null; createdAt: string }[];
+}
+
+// Editing replaces the editable PO fields and lines. The original request,
+// generated number and supplier are fixed; the PUT schema rejects supplierId.
 export type UpdatePurchaseOrderInput = Omit<CreatePurchaseOrderInput, "approvalRequestId" | "supplierId">;
 
 // nomorPo and every total are computed by the backend, so they are not part of the input.
 export interface CreatePurchaseOrderInput {
-  approvalRequestId: number;
+  approvalRequestId?: number;
   tanggalPo: string;
   supplierId: number;
   picSupplier: string;
@@ -61,15 +80,19 @@ export interface CreatePurchaseOrderInput {
   jasa: number;
 }
 
-export type PurchaseOrderStatus = "ISSUED" | "CANCELLED";
+export type PurchaseOrderStatus = "DRAFT" | "ISSUED" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CANCELLED";
 
 export interface PurchaseOrder {
   id: number;
   nomorPo: string;
-  approvalRequestId: number;
+  approvalRequestId: number | null;
   tanggalPo: string;
   supplierId: number;
   supplierName: string;
+  supplierAddress?: string;
+  supplierPhone?: string;
+  supplierNpwp?: string;
+  supplierBank?: string;
   picSupplier: string;
   dppLain: number;
   persenPpn: number;
@@ -80,9 +103,27 @@ export interface PurchaseOrder {
   createdBy: number;
   createdAt: string;
   status: PurchaseOrderStatus;
+  submittedAt?: string | null;
+  submittedBy?: number | null;
   cancelledAt: string | null;
   cancelledBy: number | null;
   cancelReason: string | null;
-  barang: PurchaseOrderLineInput[];
+  barang: PurchaseOrderLine[];
 }
 
+export interface PurchaseRequestMapping {
+  approvalRequestId: number;
+  status: "NOT_STARTED" | "PARTIAL" | "COMPLETE";
+  lines: {
+    lineIndex: number;
+    namaBarang: string;
+    qty: number;
+    satuan: string;
+    proyek: string;
+    noSpk: string;
+    itemId?: number;
+    mappedQty: number;
+    remainingQty: number;
+    mappings: { supplierId: number; supplierName: string; qty: number; purchaseOrderId: number | null; nomorPo: string | null }[];
+  }[];
+}

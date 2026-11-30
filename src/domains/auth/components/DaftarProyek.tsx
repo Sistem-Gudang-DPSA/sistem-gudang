@@ -1,11 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
-import Link from "next/link";
-import { Loader2, RefreshCw, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import Pagination from "@/shared/components/Pagination";
 import { listTrackingSpk } from "@/domains/ppic/api";
-import { ApiError } from "@/shared/lib/api-client";
 import { useApiData } from "@/shared/lib/use-api-data";
 import { useDebouncedValue } from "@/shared/lib/use-debounced-value";
 import { usePage } from "@/shared/lib/use-page";
@@ -27,29 +25,12 @@ export default function DaftarProyekPage() {
   // Search or page size change resets to page 1.
   const [currentPage, setCurrentPage] = usePage(`${debouncedSearch}|${pageSize}`);
 
-  const [refreshing, setRefreshing] = useState(false);
-  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
-
-  const { data: spkList, loading, error, reload } = useApiData(
-    () => listTrackingSpk(debouncedSearch || undefined),
-    `daftar-proyek|${debouncedSearch}`,
+  // The whole list is fetched once and searched on the client, so every column counts.
+  const { data: spkList, loading, error } = useApiData(
+    () => listTrackingSpk(),
+    'daftar-proyek',
   );
 
-  // refresh=1 reloads the backend's tracking cache; then reload() refetches the table from the fresh cache.
-  // Dropdowns (useSpkSearch / useClientSearch) have no client cache, so they pick the new data up on their next query.
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    setNotice(null);
-    try {
-      await listTrackingSpk(debouncedSearch || undefined, undefined, undefined, true);
-      reload();
-      setNotice({ ok: true, text: "Data tracking berhasil diperbarui." });
-    } catch (err) {
-      setNotice({ ok: false, text: err instanceof ApiError ? err.message : "Gagal memperbarui data tracking." });
-    } finally {
-      setRefreshing(false);
-    }
-  };
   const dataProyek: Proyek[] = (spkList ?? []).map((spk) => ({
     client: spk.client,
     namaProyek: spk.projectName ?? "-",
@@ -60,12 +41,10 @@ export default function DaftarProyekPage() {
       : "-",
   }));
 
-  // Filter Data Berdasarkan Input Pencarian
-  const filteredData = dataProyek.filter(
-    (item) =>
-      item.client.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      item.namaProyek.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      item.noSpk.toLowerCase().includes(searchTerm.toLowerCase())
+  // Pencarian mencakup semua kolom yang tampil, termasuk SPK Masuk yang sudah diformat.
+  const query = debouncedSearch.trim().toLowerCase();
+  const filteredData = dataProyek.filter((item) =>
+    Object.values(item).some((value) => value.toLowerCase().includes(query))
   );
 
   // Logika Pagination Data
@@ -85,23 +64,11 @@ export default function DaftarProyekPage() {
           <p className="text-sm text-gray-500 mt-1">
             Daftar proyek yang tersedia.
           </p>
+          <p role="status" className="mt-4 rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm text-blue-700">
+            Setiap 30 menit sistem akan otomatis memuat ulang untuk mendapatkan proyek terbaru.
+          </p>
         </div>
-        <button
-          type="button"
-          onClick={handleRefresh}
-          disabled={refreshing}
-          className="flex items-center gap-2 px-4 py-2 bg-white border border-gray-200 text-gray-700 rounded-xl text-xs font-semibold hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {refreshing ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
-          {refreshing ? "Memuat ulang..." : "Refresh data tracking"}
-        </button>
       </div>
-
-      {notice && (
-        <div className={`mb-6 p-3 text-sm rounded-lg ${notice.ok ? "bg-green-50 text-green-700" : "bg-red-50 text-red-600"}`}>
-          {notice.text}
-        </div>
-      )}
 
       {/* Card Kontainer Utama */}
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-6">
@@ -111,7 +78,8 @@ export default function DaftarProyekPage() {
             <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
             <input
               type="text"
-              placeholder="Cari client, proyek, atau SPK..."
+              placeholder="Cari di semua kolom..."
+              aria-label="Cari di semua kolom Daftar Proyek"
               value={searchTerm}
               onChange={handleSearchChange}
               className="w-full pl-10 pr-4 py-2 bg-white border border-gray-200 rounded-xl text-xs text-gray-800 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 transition-all"
@@ -126,8 +94,8 @@ export default function DaftarProyekPage() {
               <tr className="border-b border-gray-100 text-gray-500 font-semibold uppercase tracking-wider">
                 <th className="py-3.5 px-4 w-12 text-center">No</th>
                 <th className="py-3.5 px-4 font-bold text-gray-700 min-w-48">Client</th>
-                <th className="py-3.5 px-4 font-bold text-gray-700 min-w-56">Nama Projek</th>
-                <th className="py-3.5 px-4 font-bold text-gray-700 min-w-44">No SPK</th>
+                <th className="py-3.5 px-4 font-bold text-gray-700 min-w-56">Nama Proyek</th>
+                <th className="py-3.5 px-4 font-bold text-gray-700 min-w-44">No. SPK</th>
                 <th className="py-3.5 px-4 font-bold text-gray-700 min-w-32">SPK Masuk</th>
               </tr>
             </thead>

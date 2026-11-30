@@ -6,6 +6,8 @@ export interface NavItem {
   label: string;
   // Visible when the user has ANY of these permissions. Omitted = visible to anyone who sees the division.
   anyOf?: string[];
+  // Disembunyikan dari menu, tetapi tetap dipakai guard route (mis. fitur yang belum dipakai).
+  hidden?: boolean;
 }
 
 export interface NavGroup {
@@ -13,7 +15,7 @@ export interface NavGroup {
   items: NavItem[];
 }
 
-export type NavTheme = "orange" | "rose" | "purple" | "teal" | "indigo" | "emerald" | "blue";
+export type NavTheme = "orange" | "rose" | "purple" | "teal" | "indigo" | "emerald" | "blue" | "fuchsia";
 
 export interface NavDivision {
   key: string;
@@ -27,6 +29,8 @@ export interface NavDivision {
   // Divisi codes (user.domainCode) that get this division. Omitted = no divisi filter.
   domains?: string[];
   groups: NavGroup[];
+  // Disembunyikan dari menu, tetapi route-nya tetap dijaga canAccess.
+  hidden?: boolean;
 }
 
 // Merge resolution: keep the dev route structure and permissions intact, while exposing the newer
@@ -47,11 +51,11 @@ export const NAV_DIVISIONS: NavDivision[] = [
       {
         title: "Master",
         items: [
-          { href: "/dashboard/superadmin/master/data-barang", label: "Data Barang" },
+          { href: "/dashboard/superadmin/master/data-supplier", label: "Data Supplier" },
           { href: "/dashboard/superadmin/master/data-lokasi", label: "Data Lokasi" },
+          { href: "/dashboard/superadmin/master/data-barang", label: "Data Barang" },
           { href: "/dashboard/superadmin/master/kategori", label: "Kategori" },
           { href: "/dashboard/superadmin/master/satuan", label: "Satuan" },
-          { href: "/dashboard/superadmin/master/data-supplier", label: "Data Supplier" },
         ],
       },
       {
@@ -76,8 +80,8 @@ export const NAV_DIVISIONS: NavDivision[] = [
       {
         title: "Master",
         items: [
-          { href: "/dashboard/gudang/master/data-barang", label: "Data Barang", anyOf: ["item.view"] },
           { href: "/dashboard/gudang/master/data-lokasi", label: "Data Lokasi", anyOf: ["location.view"] },
+          { href: "/dashboard/gudang/master/data-barang", label: "Data Barang", anyOf: ["item.view"] },
         ],
       },
       {
@@ -85,8 +89,9 @@ export const NAV_DIVISIONS: NavDivision[] = [
         items: [
           { href: "/dashboard/gudang/transaksi/barang-masuk", label: "Barang Masuk", anyOf: ["inbound.view"] },
           { href: "/dashboard/gudang/transaksi/barang-keluar", label: "Barang Keluar", anyOf: ["outbound.view"] },
-           { href: "/dashboard/gudang/transaksi/ceklist-dokubah", label: "Checklist Dokubah", anyOf: ["checklist-dokubah.view"] },
+           { href: "/dashboard/gudang/transaksi/ceklist-dokubah", label: "Checklist Dokubah", anyOf: ["checklist-dokubah.view"], hidden: true },
           { href: "/dashboard/gudang/transaksi/stock-opname", label: "Stock Opname", anyOf: ["stock-opname.view"] },
+          { href: "/dashboard/gudang/transaksi/pemutihan-stok", label: "Pemutihan Stok", anyOf: ["stock-reconciliation.view"] },
           { href: "/dashboard/gudang/transaksi/permintaan-pembelian", label: "Permintaan Pembelian", anyOf: ["purchase-request.create"] },
         ],
       },
@@ -97,9 +102,9 @@ export const NAV_DIVISIONS: NavDivision[] = [
           { href: "/dashboard/gudang/laporan/barang-keluar", label: "Rekap Data Barang Keluar", anyOf: ["report.view"] },
           { href: "/dashboard/gudang/laporan/rekap-permintaan", label: "Rekap Permintaan", anyOf: ["report.view"] },
           { href: "/dashboard/gudang/laporan/stock-opname", label: "Rekap Stok Opname", anyOf: ["report.view"] },
-          { href: "/dashboard/gudang/laporan/dokubah", label: "Rekap Dokubah", anyOf: ["dokubah.view"] },
+          { href: "/dashboard/gudang/laporan/dokubah", label: "Rekap Dokubah", anyOf: ["dokubah.view"], hidden: true },
           { href: "/dashboard/gudang/laporan/kartu-stok", label: "Kartu Stok", anyOf: ["item.view"] },
-          { href: "/dashboard/gudang/laporan/realisasi-spk", label: "Realisasi SPK", anyOf: ["dokubah.view"] },
+          { href: "/dashboard/gudang/laporan/realisasi-dokubah", label: "Realisasi SPK", anyOf: ["dokubah.view"], hidden: true },
         ],
       },
     ],
@@ -113,6 +118,7 @@ export const NAV_DIVISIONS: NavDivision[] = [
     // Own routes (re-exporting the Gudang screens) so only one division's link lights up in the sidebar.
     // report.view is shared with PPIC reports, so it must not open the Gudang division by itself.
     anyOf: ["inbound.view", "outbound.view", "stock-opname.view", "location.view"],
+    hidden: true,
     groups: [
       {
         title: "Master",
@@ -136,7 +142,7 @@ export const NAV_DIVISIONS: NavDivision[] = [
           { href: "/dashboard/gudang-barang-jadi/laporan/barang-keluar", label: "Rekap Data Barang Keluar", anyOf: ["report.view"] },
           { href: "/dashboard/gudang-barang-jadi/laporan/rekap-permintaan", label: "Rekap Permintaan", anyOf: ["report.view"] },
           { href: "/dashboard/gudang-barang-jadi/laporan/stock-opname", label: "Rekap Stok Opname", anyOf: ["report.view"] },
-          { href: "/dashboard/gudang-barang-jadi/laporan/dokubah", label: "Rekap Dokubah", anyOf: ["dokubah.view"] },
+          { href: "/dashboard/gudang-barang-jadi/laporan/dokubah", label: "Rekap Dokubah", anyOf: ["dokubah.view"], hidden: true},
         ],
       },
     ],
@@ -154,25 +160,27 @@ export const NAV_DIVISIONS: NavDivision[] = [
         title: "Master",
         items: [
           { href: "/dashboard/ppic/master/data-barang", label: "Data Barang", anyOf: ["item.view"] },
-          { href: "/dashboard/ppic/master/penawaran-harga", label: "Penawaran Harga", anyOf: ["penawaran-harga.view"] },
+          { href: "/dashboard/ppic/master/penawaran-harga", label: "Penawaran Harga", anyOf: ["penawaran-harga.view"], hidden: true },
         ],
       },
       {
         title: "Transaksi",
         items: [
-          { href: "/dashboard/ppic/transaksi/dokubah", label: "Dokubah", anyOf: ["dokubah.view"] },
-          { href: "/dashboard/ppic/transaksi/spk-mutasi-internal", label: "SPK Internal & Mutasi Stok", anyOf: ["spk-internal.view"] },
-          { href: "/dashboard/ppic/transaksi/permintaan-pembelian", label: "Permintaan Pembelian", anyOf: ["purchase-request.create"] },
-          { href: "/dashboard/ppic/transaksi/approval", label: "Approval", anyOf: ["material-request.create", "purchase-request.create"] },
+          { href: "/dashboard/ppic/transaksi/dokubah", label: "Dokubah", anyOf: ["dokubah.view"], hidden: true },
+          { href: "/dashboard/ppic/transaksi/stock-opname", label: "Stok Opname", anyOf: ["stock-opname.view", "stock-opname.open"] },
+          { href: "/dashboard/ppic/transaksi/pemutihan-stok", label: "Pemutihan Stok", anyOf: ["stock-reconciliation.view"] },
+          { href: "/dashboard/ppic/transaksi/spk-mutasi-internal", label: "SPK Internal & Mutasi Stok", anyOf: ["spk-internal.view"], hidden: true },
+          { href: "/dashboard/ppic/transaksi/permintaan-pembelian", label: "Permintaan Pembelian", anyOf: ["purchase-request.approve", "purchase-request.create"] },
+          { href: "/dashboard/ppic/transaksi/approval", label: "Approval", anyOf: ["material-request.create", "purchase-request.create"], hidden: true },
         ],
       },
       {
         title: "Laporan",
         items: [
-          { href: "/dashboard/ppic/laporan/rekap-dokubah", label: "Rekap Dokubah", anyOf: ["dokubah.view"] },
-          { href: "/dashboard/ppic/laporan/rekap-mutasi", label: "Rekap Mutasi Barang", anyOf: ["report.view"] },
-          { href: "/dashboard/ppic/laporan/rekap-stock", label: "Rekap Stok Opname & Mutasi Stok", anyOf: ["report.view"] },
-          { href: "/dashboard/ppic/laporan/rekap-pembelian", label: "Rekap Pembelian", anyOf: ["purchase-request.create"] },
+          { href: "/dashboard/ppic/laporan/rekap-dokubah", label: "Rekap Dokubah", anyOf: ["dokubah.view"], hidden: true },
+          { href: "/dashboard/ppic/laporan/rekap-mutasi", label: "Rekap Mutasi Barang", anyOf: ["report.view"], hidden: true },
+          { href: "/dashboard/ppic/laporan/rekap-stock", label: "Rekap Stok Opname & Mutasi Stok", anyOf: ["report.view"], hidden: true },
+          { href: "/dashboard/ppic/laporan/rekap-pembelian", label: "Rekap Pembelian", anyOf: ["purchase-request.create", "purchase-request.approve"] },
         ],
       },
     ],
@@ -188,17 +196,18 @@ export const NAV_DIVISIONS: NavDivision[] = [
       {
         title: "Master",
         items: [
-          { href: "/dashboard/purchasing/master/data-barang", label: "Data Barang", anyOf: ["item.view"] },
           { href: "/dashboard/purchasing/master/data-supplier", label: "Data Supplier", anyOf: ["supplier.view"] },
+          { href: "/dashboard/purchasing/master/data-barang", label: "Data Barang", anyOf: ["item.view"] },
         ],
       },
       {
         // Placeholder pages for now; items without a dedicated permission use the division's own set.
         title: "Transaksi",
         items: [
-          { href: "/dashboard/purchasing/transaksi/buat-po-barang", label: "PO Barang", anyOf: ["purchase-order.create"] },
-          { href: "/dashboard/purchasing/transaksi/penawaran-harga", label: "Penawaran Harga / SPH", anyOf: ["penawaran-harga.view"] },
-          { href: "/dashboard/purchasing/transaksi/retur-supplier", label: "Retur ke Supplier", anyOf: ["item.set-price", "supplier.create", "supplier.update"] },
+          { href: "/dashboard/purchasing/laporan/rekap-pembelian", label: "Permintaan Pembelian", anyOf: ["purchase-request.approve"] },
+          { href: "/dashboard/purchasing/transaksi/buat-po-barang", label: "PO Barang", anyOf: ["purchase-order.view", "purchase-order.create"] },
+          { href: "/dashboard/purchasing/transaksi/penawaran-harga", label: "Penawaran Harga / SPH", anyOf: ["penawaran-harga.view"], hidden: true },
+          { href: "/dashboard/purchasing/transaksi/retur-supplier", label: "Retur ke Supplier", anyOf: ["item.set-price", "supplier.create", "supplier.update"], hidden: true },
         ],
       },
       {
@@ -206,8 +215,8 @@ export const NAV_DIVISIONS: NavDivision[] = [
         items: [
           { href: "/dashboard/purchasing/laporan/barang-masuk", label: "Rekap Data Barang Masuk", anyOf: ["item.set-price", "supplier.create", "supplier.update"] },
           { href: "/dashboard/purchasing/laporan/barang-keluar", label: "Rekap Data Barang Keluar", anyOf: ["item.set-price", "supplier.create", "supplier.update"] },
-          { href: "/dashboard/purchasing/laporan/stock-opname", label: "Rekap Stock Opname", anyOf: ["item.set-price", "supplier.create", "supplier.update"] },
-          { href: "/dashboard/purchasing/laporan/rekap-pembelian", label: "Rekap Pembelian", anyOf: ["purchase-request.approve"] },
+          { href: "/dashboard/purchasing/laporan/stock-opname", label: "Rekap Stock Opname", anyOf: ["item.set-price", "supplier.create", "supplier.update"], hidden: true },
+          { href: "/dashboard/purchasing/laporan/realisasi-spk", label: "Realisasi SPK", anyOf: ["report.view"] },
         ],
       },
     ],
@@ -224,8 +233,8 @@ export const NAV_DIVISIONS: NavDivision[] = [
       items: [
         { href: "/dashboard/keuangan/laporan/data-barang", label: "Data Barang", anyOf: ["report.view"] },
         { href: "/dashboard/keuangan/laporan/realisasi-spk", label: "Realisasi SPK", anyOf: ["report.view"] },
-        // { href: "/dashboard/keuangan/laporan/rekap-permintaan", label: "Rekap Permintaan", anyOf: ["report.view"] },
-        // { href: "/dashboard/keuangan/laporan/stock-opname", label: "Rekap Stok Opname", anyOf: ["report.view"] },
+        { href: "/dashboard/keuangan/laporan/rekap-permintaan", label: "Rekap Permintaan", anyOf: ["report.view"], hidden: true },
+        { href: "/dashboard/keuangan/laporan/stock-opname", label: "Rekap Stok Opname", anyOf: ["report.view"] , hidden: true},
       ],
     }],
   },
@@ -236,6 +245,7 @@ export const NAV_DIVISIONS: NavDivision[] = [
     theme: "blue",
     domains: ["produksi"],
     anyOf: ["report.view"],
+    hidden: true,
     groups: [{
       title: "Laporan",
       items: [
@@ -254,15 +264,16 @@ const inDomain = (user: AuthUser, division: NavDivision) =>
   !user.domainCode || !division.domains || division.domains.includes(user.domainCode);
 
 const canSeeDivision = (user: AuthUser, division: NavDivision) =>
-  user.isSuperadmin || (!division.superadminOnly && inDomain(user, division) && can(user, division.anyOf));
+  user.isSuperadmin || (!division.superadminOnly && inDomain(user, division) && (can(user, division.anyOf) || (division.key === "ppic" && user.domainCode === "ppic" && user.permissions.includes("purchase-request.approve"))));
 
 // Divisions and items the user may see, with empty groups and divisions dropped.
+// `hidden` entries stay out of the menu but remain in NAV_DIVISIONS for the route guard.
 export function visibleNav(user: AuthUser): NavDivision[] {
-  return NAV_DIVISIONS.filter((d) => canSeeDivision(user, d))
+  return NAV_DIVISIONS.filter((d) => !d.hidden && canSeeDivision(user, d))
     .map((d) => ({
       ...d,
       groups: d.groups
-        .map((g) => ({ ...g, items: g.items.filter((i) => can(user, i.anyOf)) }))
+        .map((g) => ({ ...g, items: g.items.filter((i) => !i.hidden && can(user, i.anyOf)) }))
         .filter((g) => g.items.length > 0),
     }))
     .filter((d) => d.groups.length > 0);
@@ -272,7 +283,10 @@ export function visibleNav(user: AuthUser): NavDivision[] {
 // Paths that are not part of any division fall through so Next.js can answer 404.
 export function canAccess(user: AuthUser, pathname: string): boolean {
   if (user.isSuperadmin) return true;
-  const path = pathname.replace(/\/+$/, "") || "/";
+  const normalized = pathname.replace(/\/+$/, "") || "/";
+  const path = normalized === "/dashboard/gudang/laporan/realisasi-spk"
+    ? "/dashboard/gudang/laporan/realisasi-dokubah"
+    : normalized;
   if (path === "/dashboard") return true;
   if (path === "/dashboard/superadmin" || path.startsWith("/dashboard/superadmin/")) return false;
 

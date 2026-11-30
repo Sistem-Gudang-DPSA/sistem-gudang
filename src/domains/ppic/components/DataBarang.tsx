@@ -1,20 +1,27 @@
 "use client";
 
+import StockNotificationDetail from '@/domains/inventory/components/data-barang/StockNotificationDetail';
+
+import StokMinimumCell from '@/domains/inventory/components/data-barang/StokMinimumCell';
 import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import { useCan } from '@/domains/auth/user-context';
-import { Plus, Edit2, Trash2, Filter, MoreHorizontal, Images } from 'lucide-react';
+import { Plus, Filter, Images, ListChecks } from 'lucide-react';
 import { createItem, deleteItem, updateItem } from '@/domains/inventory/api';
 import type { ItemListRow } from '@/domains/inventory/types';
 import { downloadCsv } from '@/shared/lib/csv';
 import { ApiError } from '@/shared/lib/api-client';
-import Pagination from '@/shared/components/Pagination';
+import TableFooter from '@/shared/components/TableFooter';
+import RowActions from '@/shared/components/RowActions';
+import ActionIcon from '@/shared/components/ActionIcon';
 import { ExportExcellButton } from '@/shared/components/Tombol';
 import { kodeKategoriNotice } from '@/domains/inventory/item-code-notice';
 import { useDataBarang } from '@/domains/inventory/components/data-barang/useDataBarang';
-import DataBarangTable, { type BarangColumn, KategoriBadge, StokCell, SupplierCell } from '@/domains/inventory/components/data-barang/DataBarangTable';
+import DataBarangTable, { type BarangColumn, HargaCell, KategoriBadge, StokCell } from '@/domains/inventory/components/data-barang/DataBarangTable';
 import DataBarangToolbar from '@/domains/inventory/components/data-barang/DataBarangToolbar';
 import ItemFormModal, { type ItemForm } from '@/domains/inventory/components/data-barang/modals/ItemFormModal';
+import BulkStokMinimumModal from '@/domains/inventory/components/data-barang/BulkStokMinimumModal';
+import SelectionBanner from '@/shared/components/SelectionBanner';
 const BulkPhotoModal = dynamic(() => import('@/domains/inventory/components/BulkPhotoModal'), { ssr: false });
 
 const emptyForm: ItemForm = { name: '', unit: '', category: '', price: '', supplierId: '' };
@@ -25,7 +32,7 @@ export default function DataBarangPPIC() {
   const canDelete = useCan("item.delete");
   const canUploadPhoto = useCan("item.upload-photo");
   const d = useDataBarang({ cacheReferenceLists: true });
-  const { dataBarang, total, page, setPage, selected, setSelected, reload, supplierName, locationCode } = d;
+  const { dataBarang, total, selected, setSelected, clearSelection, reload, supplierName, locationCode } = d;
 
   const [actionError, setActionError] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -37,6 +44,10 @@ export default function DataBarangPPIC() {
 
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkUploaded, setBulkUploaded] = useState(false); // centangan dikosongkan hanya bila sudah ada upload
+  const [bulkStokOpen, setBulkStokOpen] = useState(false);
+  const [bulkStokApplied, setBulkStokApplied] = useState(false);
+  // Checkbox dipakai untuk foto massal dan plotting stok minimum massal.
+  const showSelection = canUploadPhoto || canUpdate;
   const error = actionError || d.error;
 
   const handleSimpan = async () => {
@@ -111,54 +122,39 @@ export default function DataBarangPPIC() {
   };
 
   const handleExportCSV = () => {
-    const rows: unknown[][] = [['No', 'Kode Barang', 'Kode Bawaan', 'Nama Barang', 'Supplier', 'Jumlah Stok', 'Satuan', 'Kategori', 'Harga', 'Lokasi']];
-    dataBarang.forEach((item, index) => rows.push([index + 1, item.code ?? '-', item.externalCode ?? '-', item.name, supplierName(item.supplierId), item.stock, item.unit, item.category, item.price, locationCode(item.locationId)]));
-    downloadCsv(`Data_Barang_PPIC_halaman-${page}.csv`, rows);
+    const rows: unknown[][] = [['No', 'Kode Barang', 'Nama Barang', 'Supplier', 'Jumlah Stok', 'Satuan', 'Kategori', 'Harga', 'Lokasi']];
+    dataBarang.forEach((item, index) => rows.push([index + 1, item.code ?? '-', item.name, supplierName(item.supplierId), item.stock, item.unit, item.category, item.price, locationCode(item.locationId)]));
+    downloadCsv('Data_Barang_PPIC.csv', rows);
   };
 
-  // Kolom "Stok & Satuan" hanya kepala: di tabel PPIC asli ada dua header Stok tapi satu sel stok. Dipertahankan apa adanya.
   const columns: BarangColumn[] = [
     { label: 'Kode Barang', tdClassName: 'px-6 py-4 font-mono text-xs text-gray-500', cell: (item) => item.code ?? '-' },
     { label: 'Informasi Barang', sortKey: 'name', tdClassName: 'px-6 py-4 font-bold text-gray-900', cell: (item) => item.name },
-    { label: 'Kode Bawaan', tdClassName: 'px-6 py-4 text-gray-600', cell: (item) => item.externalCode || '-' },
-    { label: 'Supplier', sortKey: 'supplierName', cell: (item) => <SupplierCell name={supplierName(item.supplierId)} /> },
-    { label: 'Stok & Satuan', sortKey: 'stock' },
     { label: 'Stok', sortKey: 'stock', cell: (item) => <StokCell stock={item.stock} /> },
+    { label: 'Stok Minimum', cell: (item) => <StokMinimumCell item={item} onSaved={reload} /> },
     { label: 'Satuan', tdClassName: 'px-6 py-4 text-gray-600', cell: (item) => item.unit },
     { label: 'Kategori', sortKey: 'category', cell: (item) => <KategoriBadge category={item.category} /> },
-    { label: 'Harga (Rp)', sortKey: 'price', align: 'right', tdClassName: 'px-6 py-4 text-right font-mono text-gray-700', cell: (item) => item.price },
+    { label: 'Harga Terbaru', sortKey: 'price', align: 'right', tdClassName: 'px-6 py-4 text-gray-700', cell: (item) => <HargaCell price={item.price} updatedAt={item.priceUpdatedAt} currency /> },
     { label: 'Lokasi', sortKey: 'locationCode', cell: (item) => (
       <span className="inline-flex items-center gap-1 text-gray-600 font-medium">
         <div className="w-1.5 h-1.5 rounded-full bg-blue-500"></div>
         {locationCode(item.locationId)}
       </span>
     ) },
-    { label: 'Keterangan', sortKey: 'detail', tdClassName: 'px-6 py-4 text-gray-600', cell: (item) => item.detail || '-' },
   ];
 
   const renderRowActions = (item: ItemListRow) => (
-    <>
-      <div className="flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-        {canUpdate && (
-          <button onClick={() => handleEdit(item)} className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors" title="Edit Data">
-            <Edit2 className="w-4 h-4" />
-          </button>
-        )}
-        {canDelete && (
-          <button onClick={() => handleHapus(item.id)} className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition-colors" title="Hapus Data">
-            <Trash2 className="w-4 h-4" />
-          </button>
-        )}
-      </div>
-      {/* Fallback for mobile/non-hover */}
-      <button className="md:hidden p-1.5 text-gray-400 hover:bg-gray-100 rounded-lg">
-        <MoreHorizontal className="w-4 h-4" />
-      </button>
-    </>
+    <div className="flex items-center justify-center">
+      <RowActions label={`Aksi barang ${item.name}`} items={[
+        { key: 'edit', label: 'Edit Data', icon: <ActionIcon action="edit" />, onClick: () => handleEdit(item), hidden: !canUpdate },
+        { key: 'delete', label: 'Hapus Data', icon: <ActionIcon action="delete" />, onClick: () => handleHapus(item.id), danger: true, hidden: !canDelete },
+      ]} />
+    </div>
   );
 
   return (
     <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
+      <StockNotificationDetail />
       <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-gray-900 mb-1">Data Barang</h1>
@@ -172,6 +168,17 @@ export default function DataBarangPPIC() {
           onSearchChange={d.setSearchQuery}
           searchInputClassName="block w-full pl-10 pr-3 py-2 border border-gray-200 rounded-xl leading-5 bg-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 sm:text-sm transition-all"
           bulkActions={<>
+            {canUpdate && (
+              <button
+                type="button"
+                onClick={() => setBulkStokOpen(true)}
+                disabled={selected.size === 0}
+                className="flex items-center gap-2 px-3 py-2 bg-orange-50 border border-orange-300 text-orange-700 rounded-lg hover:bg-orange-100 transition-colors text-sm font-medium disabled:opacity-50"
+              >
+                <ListChecks className="w-4 h-4" />
+                {`Atur Stok Minimum (${selected.size})`}
+              </button>
+            )}
             {canUploadPhoto && (
               <button
                 type="button"
@@ -202,6 +209,8 @@ export default function DataBarangPPIC() {
           )}
         />
 
+        <SelectionBanner count={selected.size} onClear={clearSelection} />
+
         {notice && <div className="mx-5 mt-5 p-3 bg-green-50 text-green-700 text-sm rounded-lg">{notice}</div>}
 
         {error && (
@@ -211,24 +220,31 @@ export default function DataBarangPPIC() {
         <DataBarangTable
           rows={dataBarang}
           loading={d.loading}
-          colSpan={canUploadPhoto ? 12 : 11}
           columns={columns}
           sort={d.sort}
           onSort={d.toggle}
           photo={{ canUpload: canUploadPhoto, onUploaded: reload }}
-          selection={canUploadPhoto ? {
+          selection={showSelection ? {
             selected,
-            allOnPage: d.pageAllSelected,
+            allSelected: d.allSelected,
             onToggleRow: d.toggleRow,
-            onToggleAll: d.togglePage,
+            onToggleAll: d.toggleAll,
             checkboxClassName: 'w-4 h-4 rounded border-gray-300 text-[#FF8A00] focus:ring-[#FF8A00]',
           } : undefined}
           rowActions={renderRowActions}
           rowClassName={() => 'hover:bg-purple-50/30 transition-colors group'}
           tbodyClassName="divide-y divide-gray-50"
         />
-        <Pagination page={page} pageSize={d.pageSize} total={total} onPageChange={setPage} activeClass="bg-purple-500 text-white border-purple-500" />
+        <TableFooter total={total} unit="barang" />
       </div>
+
+      {bulkStokOpen && (
+        <BulkStokMinimumModal
+          items={[...selected.values()]}
+          onClose={() => { setBulkStokOpen(false); if (bulkStokApplied) setSelected(new Map()); setBulkStokApplied(false); }}
+          onApplied={() => { setBulkStokApplied(true); reload(); }}
+        />
+      )}
 
       {bulkOpen && (
         <BulkPhotoModal

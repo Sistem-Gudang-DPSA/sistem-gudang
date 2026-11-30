@@ -1,17 +1,21 @@
 "use client";
 
-import { useCan } from '@/domains/auth/user-context';
+import { useAuthUser, useCan } from '@/domains/auth/user-context';
 import React, { useState } from 'react';
 import { Search, Plus } from 'lucide-react';
 import { createLocation, deleteLocation, importLocationData, listLocations, updateLocation } from '../api';
 import { useClampPage } from '@/shared/lib/use-page';
 import Pagination from '@/shared/components/Pagination';
+import RowActions from '@/shared/components/RowActions';
+import ActionIcon from '@/shared/components/ActionIcon';
+import Modal from '@/shared/components/Modal';
 import SortableTh, { useSort } from '@/shared/components/SortableTh';
-import EditModeBar, { useBatchEdit } from '@/shared/components/EditModeBar';
+import { useBatchEdit } from '@/shared/components/EditModeBar';
 import { ApiError } from '@/shared/lib/api-client';
 import { useApiData } from '@/shared/lib/use-api-data';
 import { ImportExcelButton } from '@/shared/components/ImportExcelButton';
 import BatchLokasiModal from './BatchLokasiModal';
+import BarangLokasi from './BarangLokasi';
 
 // ---------- Import Excel ----------
 export type LocationDataImportRow = {
@@ -58,7 +62,11 @@ function parseKodeLokasi(raw: string) {
 
 const emptyModal = { kode: "", keterangan: "" };
 
-export default function DataLokasiGudang({
+export default function DataLokasiGudang() {
+  return <DataLokasi />;
+}
+
+export function DataLokasi({
   paginationActiveClass = 'bg-orange-500 text-white border-orange-500',
 }: {
   paginationActiveClass?: string;
@@ -66,8 +74,12 @@ export default function DataLokasiGudang({
   const canDelete = useCan('location.delete');
   const canCreate = useCan('location.create');
   const canUpdate = useCan('location.update');
+  // Import Excel dan hapus lokasi hanya untuk role Superadmin, bukan sekadar pemegang permission.
+  const isSuperadmin = useAuthUser()?.isSuperadmin === true;
   const { sort, toggle, params: sortParams } = useSort();
   const edit = useBatchEdit();
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [page, setPage] = useState(1);
   const pageSize = 20;
@@ -101,10 +113,18 @@ export default function DataLokasiGudang({
   useClampPage(page, loaded?.total ?? 0, pageSize, setPage);
   const error = formError || loadError || actionError;
 
-  // Baris yang diedit disimpan per id; pindah halaman, cari, atau urutkan membuat baris itu tidak tampil lagi, jadi tanya dulu.
-  const leaveRows = (apply: () => void) => {
-    if (edit.dirty > 0 && !window.confirm("Ada perubahan yang belum disimpan. Buang perubahan?")) return;
+  const cancelEdit = () => {
     edit.cancel();
+    setEditingId(null);
+  };
+  // Pencarian, pengurutan, dan paginasi tidak boleh membuang perubahan tanpa konfirmasi.
+  const leaveRows = (apply: () => void) => {
+    if (edit.saving) return;
+    if (edit.dirty > 0) {
+      setPendingLeave(() => apply);
+      return;
+    }
+    cancelEdit();
     apply();
   };
   const sortBy = (by: string) => leaveRows(() => { toggle(by); setPage(1); });
@@ -139,20 +159,36 @@ export default function DataLokasiGudang({
     }
   };
 
-  const simpanSemua = () =>
-    edit.save((id, patch) => {
+  const simpanBaris = async () => {
+    if (!canUpdate || editingId === null || edit.saving) return;
+    let succeeded = true;
+    await edit.save(async (id, patch) => {
       const row = dataLokasi.find((l) => l.id === id);
-      if (!row) return Promise.resolve();
-      const rackName = patch.rackName ?? row.rackName;
-      const rackNumber = patch.rackNumber ?? row.rackNumber;
-      const description = 'description' in patch ? patch.description.trim() || null : undefined;
-      return updateLocation(id, {
-        code: `${rackName}.${rackNumber}`,
-        rackName,
-        rackNumber,
-        ...(description !== undefined && { description }),
-      }).then(() => undefined);
-    }, reload);
+      try {
+        if (!row) throw new Error("Data lokasi tidak ditemukan. Muat ulang halaman.");
+        const rackName = (patch.rackName ?? row.rackName).trim().toUpperCase();
+        const rackNumber = (patch.rackNumber ?? row.rackNumber).trim();
+        if (!/^[A-Z]+$/.test(rackName) || !/^[1-9]\d*\.[1-9]\d*$/.test(rackNumber)) {
+          throw new Error("Nama rak harus berupa huruf A–Z dan nomor rak harus Kolom.Baris, mulai dari 1 tanpa nol di depan.");
+        }
+        const description = 'description' in patch ? patch.description.trim() || null : undefined;
+        await updateLocation(id, {
+          code: `${rackName}.${rackNumber}`,
+          rackName,
+          rackNumber,
+          ...(description !== undefined && { description }),
+        });
+      } catch (err) {
+        succeeded = false;
+        throw err;
+      }
+    }, () => {
+      if (succeeded) {
+        setEditingId(null);
+        reload();
+      }
+    });
+  };
 
   const handleHapus = async (id: number) => {
     if (!window.confirm('Apakah Anda yakin ingin menghapus data ini?')) return;
@@ -171,15 +207,15 @@ export default function DataLokasiGudang({
         <p className="text-gray-500 text-sm">Kelola kode lokasi rak penyimpanan beserta keterangannya.</p>
       </div>
 
-      <div className="bg-white w-5xl rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex flex-col">
+      <div className="bg-white w-full rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex flex-col">
         {/* Toolbar */}
         <div className="p-5 border-b border-gray-100 bg-gray-50/50 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="relative w-64 lg:w-72">
+          <div className="relative w-full max-w-72">
             <input
               type="text"
               value={searchQuery}
               maxLength={100}
-              onChange={(e) => leaveRows(() => { setSearchQuery(e.target.value); setPage(1); })}
+              onChange={(e) => { const query = e.target.value; leaveRows(() => { setSearchQuery(query); setPage(1); }); }}
               placeholder="Cari..."
               className="w-full border border-gray-200 rounded-full py-2.5 pl-5 pr-10 shadow-sm focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500 text-sm text-gray-700 placeholder-gray-400 transition-all duration-200"
             />
@@ -187,8 +223,8 @@ export default function DataLokasiGudang({
               <Search className="h-4 w-4 text-gray-400" strokeWidth={2.5} />
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            {canCreate && (
+          <div className="flex flex-wrap items-center gap-2">
+            {isSuperadmin && canCreate && (
               <ImportExcelButton
                 templateHeaders={LocationTemplateHeaders}
                 templateExample={LocationTemplateExample}
@@ -208,23 +244,13 @@ export default function DataLokasiGudang({
                 onSuccess={() => reload()}
               />
             )}
-            {canUpdate && (
-              <EditModeBar
-                editing={edit.editing}
-                dirty={edit.dirty}
-                saving={edit.saving}
-                onToggle={edit.toggle}
-                onSave={simpanSemua}
-                onCancel={edit.cancel}
-              />
-            )}
             {canCreate && (
               <button
                 onClick={() => setIsBatchOpen(true)}
                 className="flex items-center gap-2 px-5 py-2.5 border border-[#ff8a00] text-[#ff8a00] rounded-lg hover:bg-orange-50 transition-all duration-200 font-semibold text-sm"
               >
                 <Plus className="w-4 h-4" strokeWidth={2.5} />
-                Tambah Batch
+                Batch
               </button>
             )}
             {canCreate && (
@@ -233,7 +259,7 @@ export default function DataLokasiGudang({
                 className="flex items-center gap-2 px-5 py-2.5 bg-[#ff8a00] text-white rounded-lg hover:bg-[#eb7d00] hover:shadow-md hover:-translate-y-0.5 transition-all duration-200 font-semibold text-sm shadow-sm"
               >
                 <Plus className="w-4 h-4" strokeWidth={2.5} />
-                Tambah Data
+                Data
               </button>
             )}
           </div>
@@ -253,62 +279,96 @@ export default function DataLokasiGudang({
         {/* Table */}
         <div className="overflow-hidden w-full">
           <div className="overflow-x-auto">
-            <table className="w-4xl m-auto text-left text-sm table-fixed md:table-auto">
+            <table className="w-full min-w-[60rem] table-fixed text-left text-sm">
+              <colgroup>
+                <col className="w-16" />
+                <col className="w-[15%]" />
+                <col className="w-[13%]" />
+                <col className="w-[13%]" />
+                <col className="w-[17%]" />
+                <col className="w-[24%]" />
+                <col />
+              </colgroup>
               <thead className="bg-gray-50/80 text-gray-600 font-semibold border-b border-gray-100">
                 <tr>
-                  <th scope="col" className="px-6 py-4 w-16 text-center">No</th>
-                  <SortableTh label="Kode Lokasi" sortKey="code" sort={sort} onSort={sortBy} className="px-6 py-4 w-40 whitespace-nowrap" />
-                  <SortableTh label="Nama Rak" sortKey="rackName" sort={sort} onSort={sortBy} className="px-6 py-4 w-40 whitespace-nowrap" />
-                  <SortableTh label="Nomer Rak" sortKey="rackNumber" sort={sort} onSort={sortBy} className="px-6 py-4 w-40 whitespace-nowrap" />
-                  <SortableTh label="Keterangan" sortKey="description" sort={sort} onSort={sortBy} className="px-3 py-4 text-left min-w-30" />
+                  <th scope="col" className="px-4 py-4 text-center">No</th>
+                  <SortableTh label="Kode Lokasi" sortKey="code" sort={sort} onSort={sortBy} className="px-4 py-4 whitespace-nowrap" />
+                  <SortableTh label="Nama Rak" sortKey="rackName" sort={sort} onSort={sortBy} className="px-4 py-4 whitespace-nowrap" />
+                  <SortableTh label="Nomer Rak" sortKey="rackNumber" sort={sort} onSort={sortBy} className="px-4 py-4 whitespace-nowrap" />
+                  <SortableTh label="Keterangan" sortKey="description" sort={sort} onSort={sortBy} className="px-4 py-4 text-left whitespace-nowrap" />
+                  <th scope="col" className="px-4 py-4 text-left whitespace-nowrap">Informasi Barang</th>
                   {dataLokasi.length !== 0 && (
-                    <th className="px-6 py-4 w-28 text-center whitespace-nowrap">Aksi</th>
+                    <th className="px-4 py-4 text-center whitespace-nowrap">Aksi</th>
                   )}
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
                 {loading && (
-                  <tr><td colSpan={6} className="px-6 py-6 text-center text-gray-400">Memuat data...</td></tr>
+                  <tr><td colSpan={7} className="px-6 py-6 text-center text-gray-400">Memuat data...</td></tr>
                 )}
                 {!loading && dataLokasi.length === 0 && (
-                  <tr><td colSpan={6} className="px-6 py-6 text-center text-gray-400">Belum ada data lokasi.</td></tr>
+                  <tr><td colSpan={7} className="px-6 py-6 text-center text-gray-400">Belum ada data lokasi.</td></tr>
                 )}
                 {!loading && dataLokasi.map((item, i) => {
+                  const isEditing = canUpdate && editingId === item.id;
                   const nama = edit.value(item.id, "rackName", item.rackName);
                   const nomor = edit.value(item.id, "rackNumber", item.rackNumber);
                   const sel = "w-full border border-gray-200 rounded-lg py-1.5 px-2 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500 focus:border-orange-500";
                   return (
                     <tr key={item.id} className={`${edit.isDirty(item.id) ? "bg-amber-50" : i % 2 ? "bg-gray-50" : "bg-white"} hover:bg-orange-50/50 transition-colors duration-200`}>
-                      <td className="px-6 py-4 text-center text-gray-500">{(page - 1) * pageSize + i + 1}</td>
-                      <td className="px-6 py-4 h-13 text-gray-700 font-medium whitespace-nowrap">
-                        {edit.editing ? `${nama}.${nomor}` : item.code}
+                      <td className="px-4 py-4 text-center text-gray-500">{(page - 1) * pageSize + i + 1}</td>
+                      <td className="px-4 py-4 h-13 text-gray-700 font-medium whitespace-normal wrap-break-word">
+                        {isEditing ? `${nama}.${nomor}` : item.code}
                         {edit.errors[item.id] && <p className="text-xs font-normal text-red-600">{edit.errors[item.id]}</p>}
                       </td>
-                      <td className="px-6 py-3 text-gray-600 whitespace-nowrap">
-                        {edit.editing ? (
-                          <input aria-label={`Nama rak ${item.code}`} className={sel} maxLength={10} value={nama} onChange={(e) => edit.set(item.id, "rackName", e.target.value.toUpperCase(), item.rackName)} />
+                      <td className="px-4 py-3 text-gray-600 whitespace-normal wrap-break-word">
+                        {isEditing ? (
+                          <input disabled={edit.saving} aria-label={`Nama rak ${item.code}`} className={sel} maxLength={10} value={nama} onChange={(e) => edit.set(item.id, "rackName", e.target.value.toUpperCase(), item.rackName)} />
                         ) : item.rackName}
                       </td>
-                      <td className="px-6 py-3 text-gray-600 whitespace-nowrap">
-                        {edit.editing ? (
-                          <input aria-label={`Nomer rak ${item.code}`} className={sel} maxLength={10} placeholder="Kolom.Baris" value={nomor} onChange={(e) => edit.set(item.id, "rackNumber", e.target.value, item.rackNumber)} />
+                      <td className="px-4 py-3 text-gray-600 whitespace-normal wrap-break-word">
+                        {isEditing ? (
+                          <input disabled={edit.saving} aria-label={`Nomer rak ${item.code}`} className={sel} maxLength={10} placeholder="Kolom.Baris" value={nomor} onChange={(e) => edit.set(item.id, "rackNumber", e.target.value, item.rackNumber)} />
                         ) : item.rackNumber}
                       </td>
-                      <td className="px-3 py-2 text-gray-600 max-w-50 min-w-30 w-auto">
-                        {edit.editing ? (
-                          <input aria-label={`Keterangan ${item.code}`} className={`${sel} w-full text-sm px-2 py-1`} maxLength={255} placeholder="Opsional" value={edit.value(item.id, "description", item.description ?? "")} onChange={(e) => edit.set(item.id, "description", e.target.value, item.description ?? "")} />
+                      <td className="px-4 py-2 text-gray-600">
+                        {isEditing ? (
+                          <input disabled={edit.saving} aria-label={`Keterangan ${item.code}`} className={`${sel} w-full text-sm px-2 py-1`} maxLength={255} placeholder="Opsional" value={edit.value(item.id, "description", item.description ?? "")} onChange={(e) => edit.set(item.id, "description", e.target.value, item.description ?? "")} />
                         ) : (
                           <span className="block text-sm wrap-break-word whitespace-normal">
                             {item.description || "-"}
                           </span>
                         )}
                       </td>
-                      <td className="px-6 py-4 text-gray-600 text-center whitespace-nowrap">
-                        {canDelete && (
-                          <button onClick={() => handleHapus(item.id)} className="px-3 py-1 bg-red-50 text-red-600 font-bold rounded-lg text-xs hover:bg-red-100 transition-all border border-red-100">
-                            Hapus
-                          </button>
-                        )}
+                      <td className="px-4 py-4 text-gray-600"><BarangLokasi location={item} /></td>
+                      <td className="px-4 py-4 text-center text-gray-600 whitespace-nowrap">
+                        <div className="flex flex-wrap items-center justify-center gap-2">
+                          {isEditing ? (
+                            <>
+                              <button
+                                type="button"
+                                disabled={edit.saving}
+                                onClick={() => void simpanBaris()}
+                                className="px-3 py-1 bg-green-50 text-green-700 font-bold rounded-lg text-xs hover:bg-green-100 border border-green-100 disabled:opacity-50"
+                              >
+                                Simpan
+                              </button>
+                              <button
+                                type="button"
+                                disabled={edit.saving}
+                                onClick={cancelEdit}
+                                className="px-3 py-1 bg-gray-50 text-gray-600 font-bold rounded-lg text-xs hover:bg-gray-100 border border-gray-200 disabled:opacity-50"
+                              >
+                                Batal
+                              </button>
+                            </>
+                          ) : (
+                            <RowActions label={`Aksi lokasi ${item.code}`} items={[
+                              { key: 'edit', label: `Edit lokasi ${item.code}`, icon: <ActionIcon action="edit" />, onClick: () => { edit.cancel(); setEditingId(item.id); }, disabled: editingId !== null || edit.saving, hidden: !canUpdate },
+                              { key: 'delete', label: `Hapus lokasi ${item.code}`, icon: <ActionIcon action="delete" />, onClick: () => handleHapus(item.id), danger: true, disabled: editingId !== null || edit.saving, hidden: !(isSuperadmin && canDelete) },
+                            ]} />
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -318,8 +378,18 @@ export default function DataLokasiGudang({
           </div>
         </div>
         <Pagination page={page} pageSize={pageSize} total={loaded?.total ?? 0} onPageChange={(p) => leaveRows(() => setPage(p))} activeClass={paginationActiveClass} />
-
       </div>
+
+      {pendingLeave && (
+        <Modal title="Perubahan belum disimpan" onClose={() => setPendingLeave(null)} footer={
+          <>
+            <button type="button" onClick={() => setPendingLeave(null)} className="px-4 py-2 border rounded-lg">Lanjut edit</button>
+            <button type="button" onClick={() => { cancelEdit(); setPendingLeave(null); pendingLeave(); }} className="px-4 py-2 bg-orange-500 text-white rounded-lg">Buang perubahan</button>
+          </>
+        }>
+          <p className="text-sm text-gray-600">Ada perubahan yang belum disimpan. Buang perubahan dan lanjutkan?</p>
+        </Modal>
+      )}
 
       {isBatchOpen && (
         <BatchLokasiModal
@@ -328,80 +398,79 @@ export default function DataLokasiGudang({
         />
       )}
 
-      {/* Modal Tambah Data Lokasi */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-md transition-opacity duration-300 p-4">
-          <div className="bg-white rounded-xl shadow-2xl w-full max-w-137.5 p-8 border border-white/20 relative animate-in zoom-in-95 duration-200">
-            <button
-              type="button"
-              onClick={closeModal}
-              aria-label="Tutup"
-              className="absolute top-5 right-5 w-8 h-8 flex items-center justify-center rounded-full bg-gray-50 text-gray-400 hover:bg-gray-100 hover:text-gray-700 transition-colors"
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
+        <div className="bg-white rounded-xl shadow-2xl w-full max-w-137.5 p-8 border border-white/20 relative animate-in zoom-in-95 duration-200">
+          <button
+            type="button"
+            onClick={closeModal}
+            aria-label="Tutup"
+            className="absolute top-5 right-5 w-8 h-8 flex items-center justify-center rounded-full bg-gray-50 text-gray-400 hover:bg-gray-100 hover:text-gray-700 transition-colors"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
 
-            <h2 className="text-[20px] font-extrabold text-gray-900 mb-8 tracking-wide">
-              TAMBAH DATA LOKASI
-            </h2>
+          <h2 className="text-[20px] font-extrabold text-gray-900 mb-8 tracking-wide">
+            TAMBAH DATA LOKASI
+          </h2>
 
-            <div className="mb-6">
-              <label htmlFor="lokasi-kode" className="block text-sm font-semibold text-gray-700 mb-2">Kode Lokasi</label>
-              <input
-                id="lokasi-kode"
-                type="text"
-                autoFocus
-                autoComplete="off"
-                maxLength={20}
-                placeholder="Contoh: A.2 atau A.1.2"
-                value={modalData.kode}
-                onChange={(e) => setModalData({ ...modalData, kode: e.target.value.toUpperCase().replace(/[^A-Z0-9.]/g, '') })}
-                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void handleSimpan(); } }}
-                className="w-full border border-gray-200 bg-gray-50/50 rounded-lg py-3 px-4 font-mono text-gray-700 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500 focus:bg-white text-sm transition-all duration-200"
-              />
-              {modalData.kode && (
-                kodePreview ? (
-                  <p className="mt-2 text-xs text-gray-500">
-                    Rak <b className="text-gray-800">{kodePreview.rackName}</b> · Kolom{' '}
-                    <b className="text-gray-800">{kodePreview.kolom}</b>
-                    {kodePreview.kolomOtomatis && ' (otomatis)'} · Baris <b className="text-gray-800">{kodePreview.baris}</b>
-                    {' '}→ disimpan sebagai <b className="font-mono text-gray-800">{kodePreview.code}</b>
-                  </p>
-                ) : (
-                  <p className="mt-2 text-xs text-red-600">Format belum sesuai. {CONTOH_KODE}</p>
-                )
-              )}
-            </div>
-
-            <div className="mb-6">
-              <label htmlFor="lokasi-keterangan" className="block text-sm font-semibold text-gray-700 mb-2">Keterangan <span className="font-normal text-gray-400">(opsional)</span></label>
-              <input
-                id="lokasi-keterangan"
-                type="text"
-                maxLength={255}
-                placeholder="Contoh: Rak A baris 1, bahan lembaran"
-                className="w-full border border-gray-200 bg-gray-50/50 rounded-lg py-3 px-4 text-gray-700 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500 focus:bg-white text-sm transition-all duration-200"
-                value={modalData.keterangan}
-                onChange={(e) => setModalData({ ...modalData, keterangan: e.target.value })}
-              />
-            </div>
-
-            {formError && (
-              <div className="mb-4 p-3 bg-red-50 text-red-600 text-sm rounded-lg">{formError}</div>
+          <div className="mb-6">
+            <label htmlFor="lokasi-kode" className="block text-sm font-semibold text-gray-700 mb-2">Kode Lokasi</label>
+            <input
+              id="lokasi-kode"
+              type="text"
+              autoFocus
+              autoComplete="off"
+              maxLength={20}
+              placeholder="Contoh: A.2 atau A.1.2"
+              value={modalData.kode}
+              onChange={(e) => setModalData({ ...modalData, kode: e.target.value.toUpperCase().replace(/[^A-Z0-9.]/g, '') })}
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void handleSimpan(); } }}
+              className="w-full border border-gray-200 bg-gray-50/50 rounded-lg py-3 px-4 font-mono text-gray-700 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500 focus:bg-white text-sm transition-all duration-200"
+            />
+            {modalData.kode && (
+              kodePreview ? (
+                <p className="mt-2 text-xs text-gray-500">
+                  Rak <b className="text-gray-800">{kodePreview.rackName}</b> · Kolom{' '}
+                  <b className="text-gray-800">{kodePreview.kolom}</b>
+                  {kodePreview.kolomOtomatis && ' (otomatis)'} · Baris <b className="text-gray-800">{kodePreview.baris}</b>
+                  {' '}→ disimpan sebagai <b className="font-mono text-gray-800">{kodePreview.code}</b>
+                </p>
+              ) : (
+                <p className="mt-2 text-xs text-red-600">Format belum sesuai. {CONTOH_KODE}</p>
+              )
             )}
-
-            <div className="flex justify-end pt-2 border-t border-gray-50 mt-4">
-              <button
-                onClick={handleSimpan}
-                disabled={saving}
-                className="px-8 py-2.5 bg-[#ff8a00] text-white rounded-lg shadow-sm hover:shadow-md hover:bg-[#f08000] hover:-translate-y-0.5 transition-all duration-200 font-semibold text-sm disabled:opacity-60"
-              >
-                {saving ? "Menyimpan..." : "Simpan"}
-              </button>
-            </div>
           </div>
+
+          <div className="mb-6">
+            <label htmlFor="lokasi-keterangan" className="block text-sm font-semibold text-gray-700 mb-2">Keterangan <span className="font-normal text-gray-400">(opsional)</span></label>
+            <input
+              id="lokasi-keterangan"
+              type="text"
+              maxLength={255}
+              placeholder="Contoh: Rak A baris 1, bahan lembaran"
+              className="w-full border border-gray-200 bg-gray-50/50 rounded-lg py-3 px-4 text-gray-700 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500 focus:bg-white text-sm transition-all duration-200"
+              value={modalData.keterangan}
+              onChange={(e) => setModalData({ ...modalData, keterangan: e.target.value })}
+            />
+          </div>
+
+          {formError && (
+            <div className="mb-4 p-3 bg-red-50 text-red-600 text-sm rounded-lg">{formError}</div>
+          )}
+
+          <div className="flex justify-end pt-2 border-t border-gray-50 mt-4">
+            <button
+              onClick={handleSimpan}
+              disabled={saving}
+              className="px-8 py-2.5 bg-[#ff8a00] text-white rounded-lg shadow-sm hover:shadow-md hover:bg-[#f08000] hover:-translate-y-0.5 transition-all duration-200 font-semibold text-sm disabled:opacity-60"
+            >
+              {saving ? "Menyimpan..." : "Simpan"}
+            </button>
+          </div>
+        </div>
         </div>
       )}
     </div>

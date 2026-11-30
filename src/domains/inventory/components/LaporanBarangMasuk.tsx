@@ -2,22 +2,22 @@
 
 import { escapeHtml } from '@/shared/lib/escape-html';
 import React, { useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { Search, Eye, Loader2, AlertCircle } from 'lucide-react';
 import { displayDate, displayDateTime, monthStart, todayIso } from '@/domains/inventory/date';
 import { cetakHtml } from '@/shared/lib/print-html';
 import { cancelInbound, exportInboundReport, getInboundReport } from '@/domains/inventory/api';
 import BatalkanTransaksi, { BadgeDibatalkan, InfoPembatalan } from './BatalkanTransaksi';
-import type { InboundRow, InboundSource } from '@/domains/inventory/types';
+import type { InboundReport, InboundRow, InboundSource } from '@/domains/inventory/types';
 import { ApiError } from '@/shared/lib/api-client';
 import { useApiData } from '@/shared/lib/use-api-data';
-import { usePage } from '@/shared/lib/use-page';
-import Pagination from '@/shared/components/Pagination';
+import { fetchAllPagesResult } from '@/shared/lib/fetch-all';
+import ScrollableTable, { STICKY_HEAD_CLASS } from '@/shared/components/ScrollableTable';
+import TableFooter from '@/shared/components/TableFooter';
 import StatusBadge from '@/shared/components/StatusBadge';
 import { QC_STATUS } from '@/domains/inventory/status';
 import { ExportExcellButton, PrintPdfButton } from '@/shared/components/Tombol';
 import SortableTh, { useSort } from '@/shared/components/SortableTh';
-
-const PAGE_SIZE = 20;
 
 const SUMBER_LABEL: Record<InboundSource, string> = {
   SUPPLIER: 'Supplier External',
@@ -48,6 +48,7 @@ const emptySummary = {
 };
 
 export default function LaporanBarangMasuk() {
+  const showSourceFilter = !usePathname()?.startsWith('/dashboard/gudang/');
   const [filterSumber, setFilterSumber] = useState<'ALL' | InboundSource>('ALL');
   const [startDate, setStartDate] = useState<string>(monthStart());
   const [endDate, setEndDate] = useState<string>(todayIso());
@@ -63,11 +64,10 @@ export default function LaporanBarangMasuk() {
     q: searchQuery || undefined,
     startDate: startDate || undefined,
     endDate: endDate || undefined,
-    source: filterSumber === 'ALL' ? undefined : filterSumber,
+    source: !showSourceFilter || filterSumber === 'ALL' ? undefined : filterSumber,
   };
 
   const filterKey = JSON.stringify([filters, sortParams]);
-  const [page, setPage] = usePage(filterKey);
 
   const {
     data: report,
@@ -75,8 +75,8 @@ export default function LaporanBarangMasuk() {
     error,
     reload,
   } = useApiData(
-    () => getInboundReport({ ...filters, ...sortParams, page, pageSize: PAGE_SIZE }),
-    `${filterKey}|${page}`,
+    () => fetchAllPagesResult<InboundRow, Pick<InboundReport, 'summary' | 'filteredSummary'>>((page, pageSize) => getInboundReport({ ...filters, ...sortParams, page, pageSize })),
+    `${filterKey}|all`,
     'Gagal memuat laporan barang masuk.',
   );
 
@@ -95,8 +95,14 @@ export default function LaporanBarangMasuk() {
   const handlePrintPdf = async () => {
     setActionError('');
 
-    const sumberText = filterSumber === 'ALL' ? 'Semua Sumber' : SUMBER_LABEL[filterSumber];
+    const sumberText = !showSourceFilter || filterSumber === 'ALL' ? 'Semua Sumber' : SUMBER_LABEL[filterSumber];
     const periodeText = `${startDate ? displayDate(startDate) : '-'} s/d ${endDate ? displayDate(endDate) : '-'}`;
+
+    const pageQty = rows.reduce((sum, r) => sum + r.qtyArrived, 0);
+    const bySource = (source: InboundSource) => {
+      const list = rows.filter((r) => r.source === source);
+      return { n: list.length, qty: list.reduce((sum, r) => sum + r.qtyArrived, 0) };
+    };
 
     const bodyRows = rows
       .map((item, index) => {
@@ -133,7 +139,7 @@ export default function LaporanBarangMasuk() {
               .meta { font-size: 12px; margin: 0 0 12px; color: #444; }
               .summary { font-size: 12px; margin: 0 0 12px; }
               .summary span { margin-right: 24px; }
-              table { width: 100%; border-collapse: collapse; font-size: 11px; }
+              table { width: calc(100% - 2mm); border-collapse: collapse; font-size: 11px; }
               th, td { border: 1px solid #999; padding: 6px 8px; text-align: left; vertical-align: top; }
               th { background: #eee; }
               thead { display: table-header-group; }
@@ -144,14 +150,14 @@ export default function LaporanBarangMasuk() {
             </style>
           </head>
           <body>
-            <h1>Rekap Barang Masuk (halaman ini)</h1>
+            <h1>Rekap Barang Masuk</h1>
             <p class="meta">Periode: ${escapeHtml(periodeText)} &nbsp;|&nbsp; Sumber: ${escapeHtml(sumberText)}${
               searchQuery ? ` &nbsp;|&nbsp; Pencarian: ${escapeHtml(searchQuery)}` : ''
             }</p>
             <p class="summary">
-              <span><b>Total:</b> ${summary.qtyTotal.toLocaleString('id-ID')} Qty / ${summary.total.toLocaleString('id-ID')} Transaksi</span>
-              <span><b>Supplier:</b> ${summary.qtySupplier.toLocaleString('id-ID')} Qty (${summary.supplier.toLocaleString('id-ID')} Transaksi)</span>
-              <span><b>Produksi:</b> ${summary.qtyProduksi.toLocaleString('id-ID')} Qty (${summary.produksi.toLocaleString('id-ID')} Transaksi)</span>
+              <span><b>Total:</b> ${pageQty.toLocaleString('id-ID')} Qty / ${rows.length.toLocaleString('id-ID')} Transaksi</span>
+              <span><b>Supplier:</b> ${bySource('SUPPLIER').qty.toLocaleString('id-ID')} Qty (${bySource('SUPPLIER').n.toLocaleString('id-ID')} Transaksi)</span>
+              <span><b>Produksi:</b> ${bySource('PRODUKSI').qty.toLocaleString('id-ID')} Qty (${bySource('PRODUKSI').n.toLocaleString('id-ID')} Transaksi)</span>
             </p>
             <table>
               <thead>
@@ -178,7 +184,9 @@ export default function LaporanBarangMasuk() {
   };
 
   const rows = report?.rows ?? [];
-  const summary = report?.summary ?? emptySummary;
+  const summary = report?.first.summary ?? emptySummary;
+  // the total card follows the source filter like the table; the other cards stay per category
+  const totalSummary = report?.first.filteredSummary ?? summary;
 
   return (
     <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 pb-10">
@@ -195,7 +203,7 @@ export default function LaporanBarangMasuk() {
         <div className="bg-white p-4 border border-gray-200 rounded-lg shadow-sm">
           <p className="text-xs font-semibold text-gray-500 uppercase">Total Inbound Periode Ini</p>
           <p className="text-2xl font-bold text-gray-900 mt-1">
-            {summary.qtyTotal.toLocaleString('id-ID')} Qty / {summary.total.toLocaleString('id-ID')} Transaksi
+            {totalSummary.qtyTotal.toLocaleString('id-ID')} Qty / {totalSummary.total.toLocaleString('id-ID')} Transaksi
           </p>
         </div>
         <div className="bg-white p-4 border border-gray-200 rounded-lg shadow-sm">
@@ -214,7 +222,7 @@ export default function LaporanBarangMasuk() {
 
       <div className="flex flex-wrap justify-between items-center bg-white p-4 border border-gray-200 rounded-lg shadow-sm gap-4 mt-5">
         <div className="flex flex-wrap gap-3 items-center print:hidden">
-          <div>
+          {showSourceFilter && <div>
             <label className="block text-xs text-black mb-1">Sumber Inbound</label>
             <select
               value={filterSumber}
@@ -234,7 +242,7 @@ export default function LaporanBarangMasuk() {
                 Barang Kembali
               </option>
             </select>
-          </div>
+          </div>}
 
           <div>
             <label className="block text-xs text-black mb-1">Periode Tanggal</label>
@@ -285,19 +293,20 @@ export default function LaporanBarangMasuk() {
           </div>
         </div>
         {actionError && <p className="px-4 pb-2 text-sm text-red-500">{actionError}</p>}
+        <ScrollableTable className="border-t border-gray-100" ariaLabel="Tabel rekap barang masuk">
         <table className="min-w-full divide-y divide-gray-200 text-sm">
-          <thead className="bg-gray-100 font-semibold text-gray-700">
+          <thead className={`${STICKY_HEAD_CLASS} bg-gray-100 font-semibold text-gray-700`}>
             <tr>
-              <th scope="col" className="px-4 py-3 text-center w-12">
+              <th scope="col" className="px-4 py-2 text-center w-12">
                 No
               </th>
               <SortableTh label="Tanggal & Jam Penerimaan" sortKey="date" sort={sort} onSort={toggle} />
               <SortableTh label="No. Referensi" sortKey="referenceNo" sort={sort} onSort={toggle} />
               <SortableTh label="Sumber / Pemasok" sortKey="supplierName" sort={sort} onSort={toggle} />
-              <th className="px-4 py-3 text-right">Total Volume Item (Qty)</th>
-              <th className="px-4 py-3 text-center">Status QC</th>
-              <th className="px-4 py-3 text-center">Lokasi</th>
-              <th className="px-4 py-3 text-center print:hidden">Aksi</th>
+              <th className="px-4 py-2 text-right">Total Volume Item (Qty)</th>
+              <th className="px-4 py-2 text-center">Status QC</th>
+              <th className="px-4 py-2 text-center">Lokasi</th>
+              <th className="px-4 py-2 text-center print:hidden">Aksi</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-200">
@@ -328,31 +337,31 @@ export default function LaporanBarangMasuk() {
             ) : (
               rows.map((item, index) => (
                 <tr key={item.id} className="hover:bg-gray-50 transition-colors">
-                  <td className="px-4 py-3 text-center text-gray-500">{index + 1}</td>
-                  <td className="px-4 py-3 text-gray-700 font-medium">{displayDateTime(item.date, item.createdAt)}</td>
-                  <td className="px-4 py-3 font-mono font-semibold text-blue-600">
+                  <td className="px-4 py-2 text-center text-gray-500">{index + 1}</td>
+                  <td className="px-4 py-2 text-gray-700 font-medium">{displayDateTime(item.date, item.createdAt)}</td>
+                  <td className="px-4 py-2 font-mono font-semibold text-blue-600">
                     {item.referenceNo ?? '-'}
                     {item.supplierDeliveryNo && (
                       <span className="block text-xs font-normal text-gray-500">(SJ: {item.supplierDeliveryNo})</span>
                     )}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-4 py-2">
                     <span className="font-medium text-gray-900">{sumberName(item)}</span>
                     <span className="block text-xs text-gray-500">({SUMBER_LABEL[item.source]})</span>
                     <BadgeDibatalkan row={item} />
                   </td>
-                  <td className="px-4 py-3 text-right font-bold text-gray-800">{item.qtyArrived}</td>
-                  <td className="px-4 py-3 text-center">
+                  <td className="px-4 py-2 text-right font-bold text-gray-800">{item.qtyArrived}</td>
+                  <td className="px-4 py-2 text-center">
                     {item.statusQc ? (
                       <StatusBadge tone={QC_STATUS[item.statusQc].tone}>{QC_STATUS[item.statusQc].label}</StatusBadge>
                     ) : (
                       <span className="text-gray-400">-</span>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-center">
+                  <td className="px-4 py-2 text-center">
                     <span className="font-medium text-gray-900">{item.locationCode ?? '-'}</span>
                   </td>
-                  <td className="px-4 py-3 text-center print:hidden">
+                  <td className="px-4 py-2 text-center print:hidden">
                     <button
                       onClick={() => setSelectedDetail(item)}
                       className="flex-1 lg:flex-none flex items-center justify-center gap-2 text-blue-600 hover:text-blue-800 font-medium text-xs bg-blue-50 hover:bg-blue-100 px-2.5 py-1.5 rounded border border-blue-200 transition-colors"
@@ -366,8 +375,11 @@ export default function LaporanBarangMasuk() {
             )}
           </tbody>
         </table>
+        </ScrollableTable>
 
-        <Pagination page={page} pageSize={PAGE_SIZE} total={report?.total ?? 0} onPageChange={setPage} />
+        <div className="px-4 pb-4">
+          <TableFooter total={report?.total ?? rows.length} unit="transaksi" />
+        </div>
       </div>
 
       {selectedDetail && (

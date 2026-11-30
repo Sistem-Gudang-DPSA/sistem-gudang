@@ -9,38 +9,62 @@ const withDomain = (u: AuthUser, domainCode: string | null): AuthUser => ({ ...u
 const labels = (u: AuthUser) => visibleNav(u).map((d) => d.key);
 
 describe("visibleNav", () => {
-  it("shows finance reports only to the keuangan domain with report permission", () => {
-    const finance = withDomain(user(["report.view"]), "keuangan");
-    const nav = visibleNav(finance);
-    expect(nav.map((division) => division.key)).toEqual(["keuangan"]);
-    expect(nav[0].theme).toBe("emerald");
-    expect(nav[0].groups.map((group) => group.title)).toEqual(["Laporan"]);
-    expect(nav[0].groups[0].items).toEqual([
-      expect.objectContaining({ href: "/dashboard/keuangan/laporan/data-barang" }),
-      expect.objectContaining({ href: "/dashboard/keuangan/laporan/realisasi-spk" }),
-    ]);
-    expect(canAccess(finance, "/dashboard/keuangan/laporan/data-barang")).toBe(true);
-    expect(canAccess(withDomain(user(["report.view"]), "inventory"), "/dashboard/keuangan/laporan/data-barang")).toBe(false);
-    expect(visibleNav({ ...finance, permissions: [] })).toEqual([]);
+  it("menyembunyikan divisi Produksi dan Gudang Barang Jadi (#6)", () => {
+    expect(labels(withDomain(user(["report.view"]), "produksi"))).toEqual([]);
+    expect(labels(withDomain(user(SEEDED.kInventory), "gudang-barang-jadi"))).toEqual([]);
+    expect(visibleNav(user([], true)).map((division) => division.key)).not.toContain("produksi");
+    expect(visibleNav(user([], true)).map((division) => division.key)).not.toContain("gudang-barang-jadi");
   });
 
-  it("shows production reports in blue only to production users with report permission", () => {
-    const production = withDomain(user(["report.view"]), "produksi");
-    const nav = visibleNav(production);
-    expect(nav.map((division) => division.key)).toEqual(["produksi"]);
-    expect(nav[0].theme).toBe("blue");
-    expect(nav[0].groups[0].items.map((item) => item.href)).toEqual([
-      "/dashboard/produksi/laporan/data-barang",
-      "/dashboard/produksi/laporan/realisasi-spk",
-    ]);
-    for (const item of nav[0].groups[0].items) {
-      expect(canAccess(production, item.href)).toBe(true);
-      expect(canAccess(withDomain(user(["report.view"]), "keuangan"), item.href)).toBe(false);
+  it("menampilkan menu Keuangan dengan report.view dan menjaga akses divisinya", () => {
+    const keuangan = withDomain(user(["report.view"]), "keuangan");
+    const paths = ["/dashboard/keuangan/laporan/data-barang", "/dashboard/keuangan/laporan/realisasi-spk"];
+    expect(labels(keuangan)).toEqual(["keuangan"]);
+    expect(itemsOf(keuangan, "keuangan")).toEqual(["Data Barang", "Realisasi SPK"]);
+    expect(visibleNav(keuangan)[0].groups.flatMap((group) => group.items.map((item) => item.href))).toEqual(paths);
+    expect(labels(withDomain(user([]), "keuangan"))).toEqual([]);
+    for (const path of paths) {
+      expect(canAccess(keuangan, path)).toBe(true);
+      expect(canAccess(withDomain(user([]), "keuangan"), path)).toBe(false);
+      expect(canAccess(withDomain(user(["report.view"]), "ppic"), path)).toBe(false);
+      expect(canAccess(withDomain(user(["report.view"]), "purchasing"), path)).toBe(false);
     }
-    expect(canAccess(production, "/dashboard/produksi/laporan/realisasi-spk/123")).toBe(true);
-    expect(canAccess(production, "/dashboard/keuangan/laporan/data-barang")).toBe(false);
-    expect(visibleNav({ ...production, permissions: [] })).toEqual([]);
-    expect(canAccess({ ...production, permissions: [] }, "/dashboard/produksi/laporan/data-barang")).toBe(false);
+  });
+
+  it("menyembunyikan menu yang belum dipakai di PPIC dan Gudang (#6)", () => {
+    const ppic = withDomain(user(SEEDED.ppic), "ppic");
+    expect(itemsOf(ppic, "ppic")).not.toContain("Penawaran Harga");
+    expect(itemsOf(ppic, "ppic")).not.toContain("Dokubah");
+    expect(itemsOf(ppic, "ppic")).not.toContain("SPK Internal & Mutasi Stok");
+    expect(itemsOf(ppic, "ppic")).not.toContain("Approval");
+
+    const inventory = withDomain(user(SEEDED.kInventory), "inventory");
+    expect(itemsOf(inventory, "gudang")).not.toContain("Checklist Dokubah");
+    expect(itemsOf(inventory, "gudang")).not.toContain("Rekap Dokubah");
+    expect(itemsOf(inventory, "gudang")).not.toContain("Realisasi SPK");
+  });
+
+  it("allows PO readers and creators into PO Barang with their own action permissions", () => {
+    const path = "/dashboard/purchasing/transaksi/buat-po-barang";
+    for (const permission of ["purchase-order.view", "purchase-order.create"]) {
+      const purchasing = withDomain(user(["item.set-price", permission]), "purchasing");
+      expect(canAccess(purchasing, path)).toBe(true);
+      expect(itemsOf(purchasing, "purchasing")).toContain("PO Barang");
+    }
+    const withoutPo = withDomain(user(["item.set-price"]), "purchasing");
+    expect(canAccess(withoutPo, path)).toBe(false);
+    expect(itemsOf(withoutPo, "purchasing")).not.toContain("PO Barang");
+  });
+
+  it("guards the purchasing realization report with report.view and its own division", () => {
+    const path = "/dashboard/purchasing/laporan/realisasi-spk";
+    const purchasing = withDomain(user(["item.set-price", "report.view"]), "purchasing");
+    const withoutReport = { ...purchasing, permissions: ["item.set-price"] };
+    expect(itemsOf(purchasing, "purchasing")).toContain("Realisasi SPK");
+    expect(canAccess(purchasing, path)).toBe(true);
+    expect(itemsOf(withoutReport, "purchasing")).not.toContain("Realisasi SPK");
+    expect(canAccess(withoutReport, path)).toBe(false);
+    expect(canAccess(withDomain(purchasing, "inventory"), path)).toBe(false);
   });
 
   it("keeps keuangan away from ppic and purchasing users who also hold report.view", () => {
@@ -48,8 +72,8 @@ describe("visibleNav", () => {
     expect(labels(withDomain(user(SEEDED.kPurchasing), "purchasing"))).toEqual(["purchasing"]);
   });
 
-  it("shows every division to a superadmin", () => {
-    expect(labels(user([], true))).toEqual(["superadmin", "gudang", "gudang-barang-jadi", "ppic", "purchasing", "keuangan", "produksi"]);
+  it("shows every remaining division to a superadmin", () => {
+    expect(labels(user([], true))).toEqual(["superadmin", "gudang", "ppic", "purchasing", "keuangan"]);
   });
 
   it("keeps the Super Admin division away from non-superadmins, whatever their permissions", () => {
@@ -64,14 +88,12 @@ describe("visibleNav", () => {
     const hrefs = nav[0].groups.flatMap((g) => g.items.map((i) => i.href));
     expect(hrefs).toContain("/dashboard/gudang/laporan/rekap-permintaan");
     expect(hrefs).not.toContain("/dashboard/gudang/transaksi/barang-keluar");
-    expect(hrefs).toContain("/dashboard/gudang/laporan/dokubah");
+    expect(hrefs).not.toContain("/dashboard/gudang/laporan/dokubah");
   });
 
-  it("shows only gudang-barang-jadi to a gudang-barang-jadi domain user, even with inventory permissions", () => {
+  it("menyembunyikan Gudang Barang Jadi untuk pengguna domain tersebut (#6)", () => {
     const gbj = withDomain(user(SEEDED.kInventory), "gudang-barang-jadi");
-    expect(labels(gbj)).toEqual(["gudang-barang-jadi"]);
-    expect(canAccess(gbj, "/dashboard/gudang/laporan/rekap-permintaan")).toBe(false);
-    expect(canAccess(gbj, "/dashboard/gudang-barang-jadi/laporan/rekap-permintaan")).toBe(true);
+    expect(labels(gbj)).toEqual([]);
   });
 
   it("maps ppic and purchasing users to their own division", () => {
@@ -80,8 +102,8 @@ describe("visibleNav", () => {
   });
 
   it("falls back to permissions only when the user has no domainCode", () => {
-    expect(labels(withDomain(user(SEEDED.ppic), null))).toEqual(["ppic", "keuangan", "produksi"]);
-    expect(labels(withDomain(user(SEEDED.kInventory), null))).toEqual(["gudang", "gudang-barang-jadi", "keuangan", "produksi"]);
+    expect(labels(withDomain(user(SEEDED.ppic), null))).toEqual(["ppic", "keuangan"]);
+    expect(labels(withDomain(user(SEEDED.kInventory), null))).toEqual(["gudang", "keuangan"]);
   });
 
   it("puts permintaan pembelian under ppic, and also under gudang", () => {
@@ -126,8 +148,8 @@ describe("canAccess", () => {
   });
 
   it("denies another domain's dashboard even when the permissions match", () => {
-    expect(canAccess(withDomain(user(SEEDED.ppic), "ppic"), "/dashboard/keuangan/laporan/data-barang")).toBe(false);
-    expect(canAccess(withDomain(user(SEEDED.kPurchasing), "purchasing"), "/dashboard/keuangan/laporan/realisasi-spk")).toBe(false);
+    expect(canAccess(withDomain(user(SEEDED.ppic), "ppic"), "/dashboard/purchasing/laporan/rekap-pembelian")).toBe(false);
+    expect(canAccess(withDomain(user(SEEDED.kPurchasing), "purchasing"), "/dashboard/ppic/master/data-barang")).toBe(false);
   });
 
   it("lets unknown paths through so Next.js can answer 404", () => {
@@ -152,26 +174,32 @@ describe("sidebar per seeded role", () => {
     const staf = withDomain(user(SEEDED.stafInventory), "inventory");
     expect(labels(koor)).toEqual(["gudang"]);
     expect(labels(staf)).toEqual(["gudang"]);
-    expect(itemsOf(koor, "gudang")).toContain("Rekap Dokubah");
+    expect(itemsOf(koor, "gudang")).toContain("Rekap Stok Opname");
+    expect(itemsOf(koor, "gudang")).not.toContain("Rekap Dokubah");
   });
 
   it("PPIC sees only the PPIC division even though it holds report.view and item.view", () => {
     const ppic = withDomain(user(SEEDED.ppic), "ppic");
     expect(labels(ppic)).toEqual(["ppic"]);
     expect(itemsOf(ppic, "ppic")).toEqual([
-      "Data Barang", "Penawaran Harga", "Dokubah", "SPK Internal & Mutasi Stok", "Permintaan Pembelian", "Approval",
-      "Rekap Dokubah", "Rekap Mutasi Barang", "Rekap Stok Opname & Mutasi Stok", "Rekap Pembelian",
+      "Data Barang", "Permintaan Pembelian", "Rekap Pembelian",
     ]);
     expect(canAccess(ppic, "/dashboard/gudang/laporan/rekap-permintaan")).toBe(false);
     expect(canAccess(ppic, "/dashboard/gudang/master/data-barang")).toBe(false);
+  });
+
+  it("PPIC with stock-opname access sees the opname menu", () => {
+    const ppic = withDomain(user(["material-request.create", "stock-opname.view", "stock-opname.open"]), "ppic");
+    expect(itemsOf(ppic, "ppic")).toContain("Stok Opname");
+    expect(canAccess(ppic, "/dashboard/ppic/transaksi/stock-opname")).toBe(true);
   });
 
   it("Purchasing sees only the Purchasing division with its own pages", () => {
     const p = withDomain(user(SEEDED.kPurchasing), "purchasing");
     expect(labels(p)).toEqual(["purchasing"]);
     expect(itemsOf(p, "purchasing")).toEqual([
-      "Data Barang", "Data Supplier", "PO Barang", "Penawaran Harga / SPH", "Retur ke Supplier",
-      "Rekap Data Barang Masuk", "Rekap Data Barang Keluar", "Rekap Stock Opname", "Rekap Pembelian",
+      "Data Supplier", "Data Barang", "Permintaan Pembelian", "PO Barang",
+      "Rekap Data Barang Masuk", "Rekap Data Barang Keluar", "Realisasi SPK",
     ]);
     expect(canAccess(p, "/dashboard/ppic/transaksi/permintaan-pembelian")).toBe(false);
     expect(canAccess(p, "/dashboard/purchasing/laporan/rekap-pembelian/buat-po/3")).toBe(true);
@@ -180,7 +208,8 @@ describe("sidebar per seeded role", () => {
   it("only PPIC can open the pembelian request pages and only Purchasing approvers see its rekap", () => {
     expect(itemsOf(withDomain(user(SEEDED.kInventory), "inventory"), "gudang")).toContain("Permintaan Pembelian");
     expect(labels(withDomain(user(SEEDED.kInventory), "inventory"))).not.toContain("ppic");
-    expect(itemsOf(withDomain(user(SEEDED.kPurchasing), "purchasing"), "purchasing")).not.toContain("Permintaan Pembelian");
+    expect(itemsOf(withDomain(user(SEEDED.kPurchasing), "purchasing"), "purchasing")).toContain("Permintaan Pembelian");
+    expect(itemsOf(withDomain(user(["item.set-price"]), "purchasing"), "purchasing")).not.toContain("Permintaan Pembelian");
   });
 
   it("every nav item declares the permission it needs", () => {
@@ -202,4 +231,14 @@ describe("superadmin outbound edit history access", () => {
     expect(canAccess(user(["outbound.view", "outbound.update", "report.view"]), path)).toBe(false);
     expect(visibleNav(user(["outbound.view", "outbound.update", "report.view"])).flatMap((division) => division.groups.flatMap((group) => group.items)).some((item) => item.href === path)).toBe(false);
   });
+});
+
+
+it('PPIC approvers can review Gudang requests without acquiring creation access in other divisions', () => {
+  const path = '/dashboard/ppic/transaksi/permintaan-pembelian';
+  const approver = withDomain(user(['purchase-request.approve']), 'ppic');
+  expect(canAccess(approver, path)).toBe(true);
+  expect(itemsOf(approver, 'ppic')).toContain('Permintaan Pembelian');
+  expect(canAccess(withDomain(approver, 'purchasing'), path)).toBe(false);
+  expect(labels(user(['purchase-request.approve', 'item.set-price']))).not.toContain('ppic');
 });

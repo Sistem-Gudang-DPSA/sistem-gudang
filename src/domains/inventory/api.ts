@@ -11,7 +11,8 @@ import type {
   CreateItemInput,
   CreateLocationInput,
   CreateOutboundInput,
-  CreateStockOpnameInput,
+  OpenStockOpnameInput,
+  SaveStockOpnameLinesInput,
   ChecklistDokubahDetail,
   ChecklistDokubahInput,
   ChecklistDokubahRow,
@@ -39,6 +40,11 @@ import type {
   StockOpnameDetail,
   StockOpnameListParams,
   StockOpnameRow,
+  SaveStockReconciliationInput,
+  StockReconciliationDetail,
+  StockReconciliationListParams,
+  StockReconciliationRow,
+  StockReconciliationSuggestion,
 
 } from "./types";
 import type { KartuStokData } from '@/domains/inventory/components/KartuStok';
@@ -67,6 +73,11 @@ export function listItems(params?: ListParams & SortParams & ItemFilterParams) {
   return apiClient.get<PaginatedResult<ItemListRow> & { summary?: { totalJenis: number; totalStock: number } }>(`/api/v1/items${toQuery(params)}`);
 }
 
+// Replace the complete supplier mapping; supplierId remains the backend's primary supplier.
+export function replaceItemSuppliers(itemId: number, supplierIds: number[]) {
+  return apiClient.put<Item>(`/api/v1/items/${itemId}/suppliers`, { supplierIds });
+}
+
 // Master lists of item categories and units; items reference them by name.
 // `itemCount` is how many items use the name; a name still in use cannot be deleted (409).
 // prefix: kategori saja, 3 huruf awal kode barang (LBR001); default dari BE bila tidak diisi
@@ -93,7 +104,7 @@ export type BulkItemsResult = { dryRun: boolean; created: number; skipped: { row
 
 export type InboundScanBatchInput = {
   date: string;
-  pass: { itemId: number; qtyArrived: number }[];
+  pass: { itemId: number; purchaseOrderId: number; purchaseOrderLineId: number; qtyArrived: number }[];
   retur: { itemId: number; qty: number; reason: string }[];
 };
 
@@ -187,8 +198,8 @@ export function uploadItemPhotosBulk(pairs: { itemId: number; file: File }[]) {
   return apiClient.upload<BulkPhotoResult>("/api/v1/items/photos/bulk", form);
 }
 
-export function adjustItemStock(id: number, input: { delta: number; reason: string }) {
-  return apiClient.patch<Item>(`/api/v1/items/${id}/stock`, input);
+export function adjustItemStock(id: number, input: { delta: number; reason: string }, idempotencyKey?: string) {
+  return apiClient.patch<Item>(`/api/v1/items/${id}/stock`, input, idempotencyKey ? { "Idempotency-Key": idempotencyKey } : undefined);
 }
 
 export function listLocations(params?: ListParams & SortParams) {
@@ -272,8 +283,44 @@ export function getStockOpname(id: number) {
   return apiClient.get<StockOpnameDetail>(`/api/v1/stock-opname/${id}`);
 }
 
-export function createStockOpname(input: CreateStockOpnameInput) {
+export function openStockOpname(input: OpenStockOpnameInput) {
   return apiClient.post<StockOpnameDetail>("/api/v1/stock-opname", input);
+}
+
+export function saveStockOpnameLines(id: number | string, input: SaveStockOpnameLinesInput) {
+  return apiClient.patch<StockOpnameDetail>(`/api/v1/stock-opname/${id}/lines`, input);
+}
+
+export function submitStockOpname(id: number | string) {
+  return apiClient.post<StockOpnameDetail>(`/api/v1/stock-opname/${id}/submit`);
+}
+
+export function reopenStockOpname(id: number | string) {
+  return apiClient.post<StockOpnameDetail>(`/api/v1/stock-opname/${id}/reopen`);
+}
+
+export function listStockReconciliations(params?: StockReconciliationListParams) {
+  return apiClient.get<PaginatedResult<StockReconciliationRow>>(`/api/v1/stock-reconciliations${toQuery(params)}`);
+}
+
+export function getStockReconciliation(id: number | string) {
+  return apiClient.get<StockReconciliationDetail>(`/api/v1/stock-reconciliations/${id}`);
+}
+
+export function getStockReconciliationSuggestions(params: { month: number; year: number }) {
+  return apiClient.get<StockReconciliationSuggestion[]>(`/api/v1/stock-reconciliations/suggestions${toQuery(params)}`);
+}
+
+export function createStockReconciliation(input: SaveStockReconciliationInput, idempotencyKey: string) {
+  return apiClient.post<StockReconciliationDetail>("/api/v1/stock-reconciliations", input, { "Idempotency-Key": idempotencyKey });
+}
+
+export function updateStockReconciliation(id: number | string, input: SaveStockReconciliationInput) {
+  return apiClient.put<StockReconciliationDetail>(`/api/v1/stock-reconciliations/${id}`, input);
+}
+
+export function postStockReconciliation(id: number | string, idempotencyKey: string) {
+  return apiClient.post<StockReconciliationDetail>(`/api/v1/stock-reconciliations/${id}/post`, undefined, { "Idempotency-Key": idempotencyKey });
 }
 
 export function getRequestsReport(params?: RequestReportParams) {

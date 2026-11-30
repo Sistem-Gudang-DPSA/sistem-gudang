@@ -2,7 +2,7 @@
 
 import React, { useState } from 'react';
 import { useCan, useAuthUser } from '@/domains/auth/user-context';
-import { Search, Plus, Calendar, Eye } from 'lucide-react';
+import { Search, Plus, Calendar } from 'lucide-react';
 import Link from 'next/link';
 import { listApprovals } from '@/domains/ppic/api';
 import { displayDate, toDateRange } from '@/domains/inventory/date';
@@ -10,7 +10,10 @@ import type { ApprovalRequest, ApprovalStatus } from '@/domains/ppic/types';
 import { permintaan_pembelian_path } from '@/domains/ppic/data/pembelian';
 import { useApiData } from '@/shared/lib/use-api-data';
 import Pagination from '@/shared/components/Pagination';
+import ActionMenu from '@/shared/components/ActionMenu';
+import ActionIcon from '@/shared/components/ActionIcon';
 import BatalkanPermintaan from './BatalkanPermintaan';
+import { cetakFormPermintaanPembelian } from '@/domains/ppic/print-permintaan-pembelian';
 
 const STATUS_LABEL: Record<ApprovalStatus, { label: string; cls: string }> = {
   pending: { label: 'Menunggu', cls: 'bg-yellow-100 text-yellow-800 border-yellow-200' },
@@ -22,19 +25,30 @@ const STATUS_LABEL: Record<ApprovalStatus, { label: string; cls: string }> = {
 
 const purchaseLabel = (request: ApprovalRequest) => request.purchaseStatus === 'PURCHASED' ? 'Sudah dibeli' : request.purchaseStatus === 'PARTIALLY_PURCHASED' ? 'Sebagian dibeli' : request.purchaseStatus === 'NOT_PURCHASED' ? 'Belum dibeli' : 'Status belum tersedia';
 
-const summarize = (req: ApprovalRequest) => {
-  const p = req.payload;
-  if (!p) return '-';
-  // Some requests come back from the API with a payload but no items list.
-  const items = p.items ?? [];
-  const names = items.map((it) => it.namaBarang).join(', ');
-  return `${p.bagian ?? '-'} - ${items.length} barang${names ? ` (${names})` : ''}`;
+// Satu status untuk kolom Status Permintaan: progres pembelian dipakai setelah disetujui.
+const statusPermintaan = (request: ApprovalRequest) => {
+  if (request.status === 'approved') {
+    if (request.purchaseStatus === 'PURCHASED') return { label: 'Sudah dibeli', cls: 'bg-green-100 text-green-800 border-green-200' };
+    if (request.purchaseStatus === 'PARTIALLY_PURCHASED') return { label: 'Sebagian dibeli', cls: 'bg-amber-100 text-amber-800 border-amber-200' };
+  }
+  if (request.status === 'pending') return { label: 'Diajukan', cls: STATUS_LABEL.pending.cls };
+  return STATUS_LABEL[request.status];
 };
 
+const projectNames = (req: ApprovalRequest) => [...new Set((req.payload?.items ?? []).map((item) => item.proyek?.trim()).filter((name): name is string => !!name && name !== '-'))];
+
 // `basePath` keeps the Tambah link inside the division that shows this list (Gudang reuses it).
-export default function DaftarPermintaanPembelianPPIC({ basePath = permintaan_pembelian_path }: { basePath?: string }) {
+export default function DaftarPermintaanPembelianPPIC() {
+  return <DaftarPermintaanPembelian reviewMode />;
+}
+
+export function DaftarPermintaanPembelian({ basePath = permintaan_pembelian_path, reviewMode = false }: { basePath?: string; reviewMode?: boolean }) {
   const user = useAuthUser();
   const canCreate = useCan('purchase-request.create');
+  const canView = useCan('approval.view');
+  const canApprove = useCan('purchase-request.approve');
+  const [printingId, setPrintingId] = useState<number | null>(null);
+  const [printError, setPrintError] = useState('');
   const [searchQuery, setSearchQuery] = useState("");
   const [filterDay, setFilterDay] = useState("");
   const [filterMonth, setFilterMonth] = useState("");
@@ -57,12 +71,33 @@ export default function DaftarPermintaanPembelianPPIC({ basePath = permintaan_pe
   const total = result?.total ?? 0;
 
   const filteredData = rows;
+  const canEditRequest = (item: ApprovalRequest) => !reviewMode && canCreate && ['pending', 'revision_requested'].includes(item.status) && (!user || user.isSuperadmin || user.id === item.requestedBy);
+
+  const handleCetak = async (request: ApprovalRequest) => {
+    if (!request.payload || printingId !== null) return;
+    setPrintingId(request.id);
+    setPrintError('');
+    const payload = request.payload;
+    try {
+      await cetakFormPermintaanPembelian({
+        bagian: payload.bagian ?? '',
+        namaPemohon: payload.namaPemohon ?? '',
+        jabatan: payload.jabatan ?? '',
+        tanggalPengajuan: payload.tanggalPengajuan ?? request.createdAt.slice(0, 10),
+        periode: payload.periode ?? '',
+      }, (payload.items ?? []).map((item) => ({ ...item, qty: String(item.qty), dikirimTanggal: item.deadlineTanggal })));
+    } catch (err) {
+      setPrintError(err instanceof Error ? err.message : 'Gagal mencetak permintaan pembelian.');
+    } finally {
+      setPrintingId(null);
+    }
+  };
 
   return (
     <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 pb-10">
       <div className="flex flex-col justify-start mb-8 gap-2">
         <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-gray-900 mb-1 uppercase">DAFTAR PERMINTAAN PEMBELIAN</h1>
-        <p className="text-gray-500 text-sm">Kelola pengajuan permintaan pembelian barang.</p>
+        <p className="text-gray-500 text-sm">{reviewMode ? 'Kelola dan tinjau permintaan pembelian sebelum diteruskan ke Purchasing.' : 'Kelola pengajuan permintaan pembelian barang.'}</p>
       </div>
 
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex flex-col">
@@ -158,61 +193,72 @@ export default function DaftarPermintaanPembelianPPIC({ basePath = permintaan_pe
           )}
         </div>
 
+        {printError && <p role="alert" className="px-6 pt-4 text-sm text-red-600">{printError}</p>}
+
         {/* Table Container */}
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm whitespace-nowrap">
+          <table className="w-full min-w-300 table-fixed text-left text-sm">
+            <colgroup>{[4, 10, 12, 11, 15, 25, 15, 8].map((width, index) => <col key={index} style={{ width: `${width}%` }} />)}</colgroup>
             <thead className="bg-gray-50/80 text-gray-600 font-semibold border-b border-gray-100">
               <tr>
-                <th scope="col" className="px-6 py-4 w-16 text-center">No</th>
-                <th scope="col" className="px-6 py-4">Tanggal</th>
-                <th scope="col" className="px-6 py-4 text-center">Rincian Permintaan</th>
-                <th scope="col" className="px-6 py-4 text-center">Status Pembelian</th>
-                <th scope="col" className="px-6 py-4 text-center">Aksi</th>
+                <th scope="col" className="px-4 py-4 text-center">No</th>
+                <th scope="col" className="px-4 py-4">Tanggal</th>
+                <th scope="col" className="px-4 py-4">Bagian / Sub Bagian</th>
+                <th scope="col" className="px-4 py-4">Nama Pengaju</th>
+                <th scope="col" className="px-4 py-4">Proyek / Client</th>
+                <th scope="col" className="px-4 py-4 text-center">Rincian Permintaan</th>
+                <th scope="col" className="px-4 py-4 text-center">Status Permintaan</th>
+                <th scope="col" className="px-4 py-4 text-center">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
               {loading && (
-                <tr><td colSpan={5} className="px-6 py-10 text-center text-gray-400">Memuat data...</td></tr>
+                <tr><td colSpan={8} className="px-4 py-10 text-center text-gray-400">Memuat data...</td></tr>
               )}
               {!loading && error && (
-                <tr><td colSpan={5} className="px-6 py-10 text-center text-red-500">{error}</td></tr>
+                <tr><td colSpan={8} className="px-4 py-10 text-center text-red-500">{error}</td></tr>
               )}
               {!loading && !error && filteredData.map((item, index) => (
                 <tr key={item.id} className="hover:bg-[#FF8A00]/5 transition-colors group">
-                  <td className="px-6 py-4 text-gray-500 text-center font-medium">{(page - 1) * 20 + index + 1}.</td>
-                  <td className="px-6 py-4 text-gray-500 font-bold">{displayDate(item.payload?.tanggalPengajuan ?? item.createdAt)}</td>
-                  <td className="px-6 py-4 text-gray-700 italic max-w-md truncate">{summarize(item)}</td>
-                  <td className="px-6 py-4 text-center">
-                    {item.status === 'cancelled' ? (
-                      <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${STATUS_LABEL.cancelled.cls}`}>{STATUS_LABEL.cancelled.label}</span>
-                    ) : (
-                      <span className={`rounded-full px-3 py-1 text-xs font-semibold ${item.purchaseStatus === 'PURCHASED' ? 'bg-green-100 text-green-800' : 'bg-amber-50 text-amber-800'}`}>
-                        {purchaseLabel(item)}
-                      </span>
-                    )}
+                  <td className="px-4 py-4 text-gray-500 text-center font-medium">{(page - 1) * 20 + index + 1}.</td>
+                  <td className="px-4 py-4 text-gray-500 font-bold whitespace-nowrap">{displayDate(item.payload?.tanggalPengajuan ?? item.createdAt)}</td>
+                  <td className="px-4 py-4 text-gray-700 whitespace-normal wrap-break-word">{item.payload?.bagian?.trim() || '-'}</td>
+                  <td className="px-4 py-4 text-gray-700 whitespace-normal wrap-break-word">{item.payload?.namaPemohon?.trim() || '-'}</td>
+                  <td className="px-4 py-4 text-gray-700 whitespace-normal wrap-break-word">
+                    {projectNames(item).length ? <ul className="space-y-1">{projectNames(item).map((name) => <li key={name}>{name}</li>)}</ul> : '-'}
                   </td>
-                  <td className="px-6 py-4 text-center">
-                    <div className="inline-grid grid-cols-[3.5rem_5.75rem_auto] items-center gap-2">
-                      {canCreate && ['pending', 'revision_requested'].includes(item.status) && (!user || user.isSuperadmin || user.id === item.requestedBy) && (
-                        <>
-                          <Link href={`${basePath}/${item.id}/edit`} className="px-4 py-1.5 bg-[#FF8A00]/10 text-[#FF8A00] font-bold rounded-lg text-xs hover:bg-[#FF8A00]/20 transition-all">Edit</Link>
-                          <BatalkanPermintaan id={item.id} onDone={reload} />
-                        </>
-                      )}
-                      <button
-                        onClick={() => setDetail(item)}
-                        className="col-start-3 inline-flex items-center gap-1.5 px-4 py-1.5 bg-blue-50 text-blue-600 font-bold rounded-lg text-xs hover:bg-blue-100 transition-all"
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                        Detail
-                      </button>
+                  <td className="px-4 py-4 text-gray-700 whitespace-normal wrap-break-word">
+                    <p className="mb-2 text-xs text-gray-500">{item.payload?.items?.length ?? 0} barang</p>
+                    <ul className="space-y-2">
+                      {(item.payload?.items ?? []).map((barang, i) => (
+                        <li key={i}>
+                          {`${barang.namaBarang || '-'} — ${barang.qty ?? '-'} ${barang.satuan || '-'}`}
+                          {projectNames(item).length > 1 && <p className="text-xs text-gray-500">Proyek / Client: {barang.proyek?.trim() || '-'}</p>}
+                          {barang.keterangan && <p className="text-xs text-gray-500">{barang.keterangan}</p>}
+                        </li>
+                      ))}
+                    </ul>
+                  </td>
+                  <td className="px-4 py-4 text-center">
+                    <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${statusPermintaan(item).cls}`}>{statusPermintaan(item).label}</span>
+                  </td>
+                  <td className="px-4 py-4 text-center">
+                    <div className="flex justify-center">
+                      <BatalkanPermintaan id={item.id} onDone={reload} renderTrigger={(openCancel) => (
+                        <ActionMenu label={`Aksi permintaan ${item.id}`} iconOnly showItemLabels items={[
+                          { key: 'edit', label: 'Edit', href: `${basePath}/${item.id}/edit`, icon: <ActionIcon action="edit" />, hidden: !canEditRequest(item) },
+                          { key: 'cancel', label: 'Batalkan', onClick: openCancel, icon: <ActionIcon action="cancel" />, danger: true, hidden: !canEditRequest(item) },
+                          { key: 'detail', label: reviewMode ? 'Tinjau Permintaan' : 'Detail', ...(reviewMode ? { href: `${permintaan_pembelian_path}/${item.id}` } : { onClick: () => setDetail(item) }), icon: <ActionIcon action="detail" /> },
+                          { key: 'print', label: printingId === item.id ? 'Mencetak...' : 'Cetak', onClick: () => { void handleCetak(item); }, icon: <ActionIcon action="print" />, disabled: !item.payload || printingId !== null, hidden: basePath !== permintaan_pembelian_path || !(canCreate || canView || canApprove) },
+                        ]} />
+                      )} />
                     </div>
                   </td>
                 </tr>
               ))}
               {!loading && !error && filteredData.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-6 py-10 text-center text-gray-400 italic">
+                  <td colSpan={8} className="px-4 py-10 text-center text-gray-400 italic">
                     Data tidak ditemukan untuk filter tersebut.
                   </td>
                 </tr>
@@ -252,7 +298,7 @@ export default function DaftarPermintaanPembelianPPIC({ basePath = permintaan_pe
                     <th className="px-4 py-3">Proyek</th>
                     <th className="px-4 py-3">No SPK</th>
                     <th className="px-4 py-3">Keterangan</th>
-                    <th className="px-4 py-3">Deadline Tanggal</th>
+                    <th className="px-4 py-3">Tanggal Kirim</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-100">

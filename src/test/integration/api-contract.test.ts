@@ -10,7 +10,7 @@ const walk = (dir: string): string[] =>
     const p = join(dir, f);
     return statSync(p).isDirectory() ? walk(p) : [p];
   });
-const files = walk(join(ROOT, "src")).filter((f) => /(domains\/.*\/api|shared\/lib\/[^/]*)\.ts$/.test(f) && !f.endsWith(".test.ts"));
+const files = walk(join(ROOT, "src")).filter((f) => /(domains\/.*\/api|shared\/lib\/[^/]*)\.ts$/.test(f.replace(/\\/g, "/")) && !f.endsWith(".test.ts"));
 
 const norm = (p: string) =>
   p.replace(/\$\{toQuery\([^)]*\)\}/g, "").replace(/\?.*$/, "").replace(/\$\{[^}]*\}/g, "{param}").replace(/\/+$/, "");
@@ -36,14 +36,10 @@ const UNUSED_ALLOWLIST: Record<string, string> = {
   "post /api/v1/auth/refresh": "called with raw fetch in api-client (shared refresh promise), not via apiClient",
   "get /api/v1/approvals/{param}/actions": "not needed yet (actions come with approval detail)",
   "get /api/v1/locations/{param}": "not needed yet",
+  "get /api/v1/approvals/mapping-summary": "not needed by the current purchasing flow; BE keeps it for the mapping summary",
   "post /api/v1/outbound/import": "Barang Keluar import UI removed (was unreachable); BE endpoint kept",
   "put /api/v1/locations/{param}": "not needed yet (no location edit UI)",
   "get /api/v1/suppliers/{param}": "not needed yet (list row used for detail)",
-  "get /api/v1/approvals/mapping-summary": "used by the supplier mapping page on branch mapping-supplier, not merged into dev yet",
-  "get /api/v1/approvals/{param}/mapping": "used by the supplier mapping page on branch mapping-supplier, not merged into dev yet",
-  "put /api/v1/approvals/{param}/mapping": "used by the supplier mapping page on branch mapping-supplier, not merged into dev yet",
-  "get /api/v1/purchase-orders": "not needed yet (no PO list page)",
-  "get /api/v1/purchase-orders/{param}": "not needed yet (no PO detail page)",
   "get /api/v1/outbound/{param}": "not needed yet",
   "post /api/v1/material-requests": "not needed yet",
   "patch /api/v1/material-requests/{param}/status": "not needed yet",

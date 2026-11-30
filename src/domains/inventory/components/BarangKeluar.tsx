@@ -5,7 +5,8 @@ import { X } from "lucide-react";
 import { useAuthUser, useCan } from "@/domains/auth/user-context";
 import type { OutboundRow } from "@/domains/inventory/types";
 import { useItemSearch } from "@/domains/inventory/use-item-search";
-import Pagination from "@/shared/components/Pagination";
+import TableFooter from "@/shared/components/TableFooter";
+import SelectionBanner from "@/shared/components/SelectionBanner";
 import RiwayatEditBarangKeluar from "./RiwayatEditBarangKeluar";
 import BarangKeluarTable from "./barang-keluar/BarangKeluarTable";
 import BarangKeluarToolbar from "./barang-keluar/BarangKeluarToolbar";
@@ -15,7 +16,7 @@ import PeringatanEditModal from "./barang-keluar/modals/PeringatanEditModal";
 import PreviewBarangKeluarModal from "./barang-keluar/modals/PreviewBarangKeluarModal";
 import RincianTrxModal from "./barang-keluar/modals/RincianTrxModal";
 import { useAjukanEdit } from "./barang-keluar/useAjukanEdit";
-import { PAGE_SIZE, useBarangKeluarList } from "./barang-keluar/useBarangKeluarList";
+import { useBarangKeluarList } from "./barang-keluar/useBarangKeluarList";
 import { useEditBarangKeluar } from "./barang-keluar/useEditBarangKeluar";
 import { useFormBarangKeluar } from "./barang-keluar/useFormBarangKeluar";
 
@@ -26,6 +27,7 @@ export default function BarangKeluarGudang() {
   const userId = useAuthUser()?.id;
   // Pesan error di luar modal (mis. dialog cetak gagal dibuka setelah data tersimpan)
   const [actionError, setActionError] = useState("");
+  const [pilihJenis, setPilihJenis] = useState(false);
   const [historyId, setHistoryId] = useState<number | null>(null);
   // Transaksi yang rinciannya tampil di pop-up
   const [detailTrx, setDetailTrx] = useState<OutboundRow | null>(null);
@@ -78,9 +80,11 @@ export default function BarangKeluarGudang() {
           searchQuery={list.searchQuery}
           onSearch={list.setSearchQuery}
           printing={list.printing}
-          printDisabled={list.printing || (list.selected.size === 0 && (list.loading || !!list.error || list.rows.length === 0))}
+          printDisabled={list.printing || (list.selectedCount === 0 && (list.loading || !!list.error || list.rows.length === 0))}
           onPrint={list.printSelected}
           canCreate={canCreate}
+          pilihJenis={pilihJenis}
+          onPilihJenis={setPilihJenis}
           onOpenForm={form.open}
           canExport={canExport}
           downloading={list.downloading}
@@ -97,15 +101,15 @@ export default function BarangKeluarGudang() {
           onResetFilter={list.resetDateFilter}
         />
 
+        <SelectionBanner count={list.selectedCount} onClear={list.clearSelection} />
+
         <BarangKeluarTable
           rows={list.rows}
-          page={list.page}
-          pageSize={PAGE_SIZE}
           loading={list.loading}
           error={list.error}
           sort={list.sort}
           onSort={list.toggle}
-          selected={list.selected}
+          isSelected={list.isSelected}
           allChecked={list.allChecked}
           onToggle={list.toggleSelected}
           onToggleAll={list.toggleAllSelected}
@@ -123,17 +127,20 @@ export default function BarangKeluarGudang() {
             form={form.form}
             mode={form.modeKeluar}
             saving={form.saving}
+            disabled={form.scan.pendingScans > 0}
             cetak={form.previewCetak}
             error={form.modalError}
-            onBack={() => form.setPreviewOpen(false)}
+            onBack={form.kembaliEdit}
             onConfirm={form.konfirmasiSimpan}
           />
         )}
 
-        <Pagination page={list.page} pageSize={PAGE_SIZE} total={list.total} onPageChange={list.setPage} />
+        <div className="px-5 pb-4">
+          <TableFooter total={list.total} unit="transaksi" />
+        </div>
       </div>
 
-      {form.isOpen && <FormBarangKeluarModal f={form} itemSearch={itemSearch} />}
+      {form.isOpen && <FormBarangKeluarModal f={form} itemSearch={itemSearch} onBack={() => { if (form.saving) return; form.close(); setPilihJenis(true); }} />}
       <EditBarangKeluarModal edit={edit} itemSearch={itemSearch} />
       {detailTrx && (
         <RincianTrxModal

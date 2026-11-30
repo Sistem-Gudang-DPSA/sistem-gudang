@@ -17,6 +17,11 @@ const lastQuery = (api: ReturnType<typeof installFakeApi>) => api.calls('GET /ap
 const ph = (p: string) => screen.getByPlaceholderText(p) as HTMLInputElement;
 const roleBtn = (name: string) => screen.getByRole('button', { name });
 
+async function clickUserAction(username: string, label: string) {
+  fireEvent.click(await screen.findByRole('button', { name: `Aksi user ${username}` }));
+  fireEvent.click(screen.getByRole('menuitem', { name: label }));
+}
+
 async function openAdd() {
   await screen.findByText('user1');
   fireEvent.click(screen.getByText('Tambah User Baru', { selector: 'button' }));
@@ -124,7 +129,7 @@ describe('Users form', () => {
   it('rejects a short password when editing but allows blank', async () => {
     const api = setup({ 'PUT /api/v1/superadmin/users/2': { id: 2 } });
     await screen.findByText('user2');
-    fireEvent.click(screen.getAllByTitle('Edit user')[1]);
+    await clickUserAction('user2', 'Edit user');
     await screen.findByRole('heading', { name: 'Edit User' });
     fireEvent.change(ph('Min. 8 karakter'), { target: { value: 'pendek' } });
     submitForm();
@@ -135,7 +140,7 @@ describe('Users form', () => {
   it('edit prefills without password, password optional, omitted from PUT when blank', async () => {
     const api = setup({ 'PUT /api/v1/superadmin/users/2': { id: 2 } });
     await screen.findByText('user2');
-    fireEvent.click(screen.getAllByTitle('Edit user')[1]);
+    await clickUserAction('user2', 'Edit user');
     await screen.findByRole('heading', { name: 'Edit User' });
     expect(ph('johndoe').value).toBe('user2');
     expect(ph('Min. 8 karakter').value).toBe('');
@@ -151,7 +156,7 @@ describe('Users form', () => {
   it('edit sends password when filled', async () => {
     const api = setup({ 'PUT /api/v1/superadmin/users/1': { id: 1 } });
     await screen.findByText('user1');
-    fireEvent.click(screen.getAllByTitle('Edit user')[0]);
+    await clickUserAction('user1', 'Edit user');
     await screen.findByRole('heading', { name: 'Edit User' });
     fireEvent.change(ph('Min. 8 karakter'), { target: { value: 'passwordbaru' } });
     submitForm();
@@ -176,7 +181,7 @@ describe('Users delete', () => {
     const api = setup();
     vi.spyOn(window, 'confirm').mockReturnValue(false);
     await screen.findByText('user1');
-    fireEvent.click(screen.getAllByTitle('Hapus user')[0]);
+    await clickUserAction('user1', 'Hapus user');
     expect(api.calls('DELETE /api/v1/superadmin/users/1')).toHaveLength(0);
   });
 
@@ -185,7 +190,7 @@ describe('Users delete', () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
     await screen.findByText('user1');
     const before = api.calls('GET /api/v1/superadmin/users').length;
-    fireEvent.click(screen.getAllByTitle('Hapus user')[0]);
+    await clickUserAction('user1', 'Hapus user');
     await waitFor(() => expect(api.calls('DELETE /api/v1/superadmin/users/1')).toHaveLength(1));
     expect(confirm).toHaveBeenCalledWith('Hapus user user1?');
     await waitFor(() => expect(api.calls('GET /api/v1/superadmin/users').length).toBeGreaterThan(before));
@@ -195,7 +200,7 @@ describe('Users delete', () => {
     setup({ 'DELETE /api/v1/superadmin/users/1': fail(409, 'Tidak bisa menghapus diri sendiri') });
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     await screen.findByText('user1');
-    fireEvent.click(screen.getAllByTitle('Hapus user')[0]);
+    await clickUserAction('user1', 'Hapus user');
     expect(await screen.findByText('Tidak bisa menghapus diri sendiri')).not.toBeNull();
   });
 });
