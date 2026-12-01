@@ -7,13 +7,15 @@ import Link from 'next/link';
 import { listApprovals } from '@/domains/ppic/api';
 import { displayDate, toDateRange } from '@/domains/inventory/date';
 import type { ApprovalRequest, ApprovalStatus } from '@/domains/ppic/types';
-import { permintaan_pembelian_path } from '@/domains/ppic/data/pembelian';
+import { permintaan_pembelian_path, statusTampilanPermintaan } from '@/domains/ppic/data/pembelian';
 import { useApiData } from '@/shared/lib/use-api-data';
 import Pagination from '@/shared/components/Pagination';
 import ActionMenu from '@/shared/components/ActionMenu';
 import ActionIcon from '@/shared/components/ActionIcon';
 import BatalkanPermintaan from './BatalkanPermintaan';
 import { cetakFormPermintaanPembelian } from '@/domains/ppic/print-permintaan-pembelian';
+import { gudang_permintaan_pembelian_path } from '@/domains/inventory/permintaan-pembelian';
+import { usePoPermintaan } from '@/domains/purchasing/use-po-permintaan';
 
 const STATUS_LABEL: Record<ApprovalStatus, { label: string; cls: string }> = {
   pending: { label: 'Menunggu', cls: 'bg-yellow-100 text-yellow-800 border-yellow-200' },
@@ -27,12 +29,14 @@ const purchaseLabel = (request: ApprovalRequest) => request.purchaseStatus === '
 
 // Satu status untuk kolom Status Permintaan: progres pembelian dipakai setelah disetujui.
 const statusPermintaan = (request: ApprovalRequest) => {
-  if (request.status === 'approved') {
+  const status = statusTampilanPermintaan(request.status, request.payload?.bagian);
+  if (status === 'approved' || (status === 'pending' && request.currentStepOrder === 3)) {
     if (request.purchaseStatus === 'PURCHASED') return { label: 'Sudah dibeli', cls: 'bg-green-100 text-green-800 border-green-200' };
     if (request.purchaseStatus === 'PARTIALLY_PURCHASED') return { label: 'Sebagian dibeli', cls: 'bg-amber-100 text-amber-800 border-amber-200' };
+    return STATUS_LABEL.approved;
   }
-  if (request.status === 'pending') return { label: 'Diajukan', cls: STATUS_LABEL.pending.cls };
-  return STATUS_LABEL[request.status];
+  if (status === 'pending') return { label: 'Diajukan', cls: STATUS_LABEL.pending.cls };
+  return STATUS_LABEL[status];
 };
 
 const projectNames = (req: ApprovalRequest) => [...new Set((req.payload?.items ?? []).map((item) => item.proyek?.trim()).filter((name): name is string => !!name && name !== '-'))];
@@ -55,6 +59,15 @@ export function DaftarPermintaanPembelian({ basePath = permintaan_pembelian_path
   const [filterYear, setFilterYear] = useState("");
 
   const [detail, setDetail] = useState<ApprovalRequest | null>(null);
+  const isGudang = basePath === gudang_permintaan_pembelian_path;
+  const canViewPo = useCan('purchase-order.view');
+  const { pos, loading: poLoading, error: poError, reload: reloadPo } = usePoPermintaan(detail?.id ?? 0, isGudang && !!detail?.payload && canViewPo);
+  const qtyBeli = new Map<number, number>();
+  for (const po of pos) {
+    for (const line of po.barang) {
+      if (line.lineIndex != null) qtyBeli.set(line.lineIndex, (qtyBeli.get(line.lineIndex) ?? 0) + line.jumlah);
+    }
+  }
 
   const dateRange = toDateRange(filterDay, filterMonth, filterYear);
 
@@ -281,11 +294,13 @@ export function DaftarPermintaanPembelian({ basePath = permintaan_pembelian_path
               <p><span className="text-gray-500 inline-block w-40">Nama</span>{detail.payload.namaPemohon ?? '-'}</p>
               <p><span className="text-gray-500 inline-block w-40">Jabatan</span>{detail.payload.jabatan ?? '-'}</p>
               <p><span className="text-gray-500 inline-block w-40">Tanggal Pengajuan</span>{displayDate(detail.payload.tanggalPengajuan ?? detail.createdAt)}</p>
-              <p><span className="text-gray-500 inline-block w-40">Status</span>{STATUS_LABEL[detail.status].label}</p>
+              <p><span className="text-gray-500 inline-block w-40">Status</span>{STATUS_LABEL[statusTampilanPermintaan(detail.status, detail.payload.bagian)].label}</p>
               <p><span className="text-gray-500 inline-block w-40">Periode</span>{detail.payload.periode || '-'}</p>
               <p><span className="text-gray-500 inline-block w-40">Status Pembelian</span>{purchaseLabel(detail)}</p>
               {detail.payload.notes && <p><span className="text-gray-500 inline-block w-40">Catatan</span>{detail.payload.notes}</p>}
             </div>
+            {isGudang && poError && <p role="alert" className="mb-3 text-sm text-red-600">{poError} <button type="button" onClick={reloadPo} className="font-semibold underline">Coba lagi muat Qty Beli</button></p>}
+            {isGudang && !canViewPo && <p className="mb-3 text-sm text-gray-500">Qty Beli tidak tersedia karena akun tidak memiliki izin melihat PO.</p>}
             <div className="overflow-x-auto border border-gray-200 rounded-lg">
               <table className="w-full text-left text-sm">
                 <thead className="bg-gray-50 text-gray-600 font-semibold">
@@ -294,6 +309,7 @@ export function DaftarPermintaanPembelian({ basePath = permintaan_pembelian_path
                     <th className="px-4 py-3">Supplier</th>
                     <th className="px-4 py-3">Nama Barang</th>
                     <th className="px-4 py-3 text-center">QTY</th>
+                    {isGudang && <th className="px-4 py-3 text-center">Qty Beli</th>}
                     <th className="px-4 py-3 text-center">Satuan</th>
                     <th className="px-4 py-3">Proyek</th>
                     <th className="px-4 py-3">No SPK</th>
@@ -308,6 +324,7 @@ export function DaftarPermintaanPembelian({ basePath = permintaan_pembelian_path
                       <td className="px-4 py-3">{it.supplier || '-'}</td>
                       <td className="px-4 py-3 font-medium text-gray-900">{it.namaBarang}</td>
                       <td className="px-4 py-3 text-center">{it.qty}</td>
+                      {isGudang && <td className="px-4 py-3 text-center">{!canViewPo || poError ? 'Tidak tersedia' : poLoading ? 'Memuat...' : qtyBeli.get(i) ?? '-'}</td>}
                       <td className="px-4 py-3 text-center">{it.satuan}</td>
                       <td className="px-4 py-3">{it.proyek}</td>
                       <td className="px-4 py-3">{it.noSpk || '-'}</td>
