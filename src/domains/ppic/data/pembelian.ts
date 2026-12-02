@@ -59,9 +59,10 @@ const toPermintaan = (req: ApprovalRequest): PermintaanPembelian => {
     status: statusPersetujuanPermintaan(req),
     currentStepOrder: req.currentStepOrder,
     statusApi: req.status,
-    bagian: p?.bagian ?? '-',
-    nama: p?.namaPemohon ?? '-',
-    jabatan: p?.jabatan ?? '-',
+    // The payload is what the printed form showed. The snapshot covers rows stored before the payload had it.
+    bagian: p?.bagian ?? req.requester?.department ?? '-',
+    nama: p?.namaPemohon ?? req.requester?.name ?? '-',
+    jabatan: p?.jabatan ?? req.requester?.position ?? '-',
     barang,
     periode: p?.periode,
     requestedBy: req.requestedBy,

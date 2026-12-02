@@ -268,6 +268,21 @@ describe('DaftarPermintaanPembelian', () => {
     expect(screen.getByText('Nama').parentElement!.textContent).toContain('-');
   });
 
+  it('uses the requester snapshot when the payload has no identity', async () => {
+    const partial = row(3, 'pending', {
+      payload: { items: [] },
+      requester: { name: 'Sari', position: 'Kepala Bagian', department: 'Gudang Bahan Baku' },
+    });
+    installFakeApi({ 'GET /api/v1/approvals': paged([partial]) });
+    render(<DaftarPermintaanPembelianPPIC />);
+    expect(await screen.findByText('0 barang')).toBeTruthy();
+    await openActions(3);
+    fireEvent.click(screen.getByText('Detail'));
+    expect(screen.getByText('Bagian').parentElement!.textContent).toContain('Gudang Bahan Baku');
+    expect(screen.getByText('Nama').parentElement!.textContent).toContain('Sari');
+    expect(screen.getByText('Jabatan').parentElement!.textContent).toContain('Kepala Bagian');
+  });
+
   it('shows the empty state', async () => {
     installFakeApi({ 'GET /api/v1/approvals': paged([]) });
     render(<DaftarPermintaanPembelianPPIC />);

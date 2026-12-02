@@ -195,7 +195,14 @@ export default function PermintaanPembelianPPIC({ backPath = rekap_pembelian_pat
                       <td className={cellClass}>{formatTanggal(r.createdAt.slice(0, 10))}</td>
                       <td className={`${cellClass} text-center`}>{r.cycle}</td>
                       <td className={`${cellClass} text-center font-semibold text-gray-900`}>{AKSI_LABEL[r.action] ?? r.action}</td>
-                      <td className={cellClass}>{r.actorName ?? '-'}</td>
+                      <td className={cellClass}>
+                        <div>{r.actorName ?? r.actor?.name ?? '-'}</div>
+                        {(r.actor?.position || r.actor?.department) && (
+                          <div className="text-xs text-gray-500">
+                            {[r.actor.position, r.actor.department].filter(Boolean).join(' / ')}
+                          </div>
+                        )}
+                      </td>
                       <td className={cellClass}>{r.note ?? '-'}</td>
                     </tr>
                   ))}

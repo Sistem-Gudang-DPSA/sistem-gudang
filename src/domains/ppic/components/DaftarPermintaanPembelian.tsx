@@ -290,11 +290,11 @@ export function DaftarPermintaanPembelian({ basePath = permintaan_pembelian_path
               <button onClick={() => setDetail(null)} className="text-gray-400 hover:text-gray-600 font-bold text-xl px-2">✕</button>
             </div>
             <div className="space-y-2 text-sm mb-6">
-              <p><span className="text-gray-500 inline-block w-40">Bagian</span>{detail.payload.bagian ?? '-'}</p>
-              <p><span className="text-gray-500 inline-block w-40">Nama</span>{detail.payload.namaPemohon ?? '-'}</p>
-              <p><span className="text-gray-500 inline-block w-40">Jabatan</span>{detail.payload.jabatan ?? '-'}</p>
+              <p><span className="text-gray-500 inline-block w-40">Bagian</span>{detail.payload.bagian ?? detail.requester?.department ?? '-'}</p>
+              <p><span className="text-gray-500 inline-block w-40">Nama</span>{detail.payload.namaPemohon ?? detail.requester?.name ?? '-'}</p>
+              <p><span className="text-gray-500 inline-block w-40">Jabatan</span>{detail.payload.jabatan ?? detail.requester?.position ?? '-'}</p>
               <p><span className="text-gray-500 inline-block w-40">Tanggal Pengajuan</span>{displayDate(detail.payload.tanggalPengajuan ?? detail.createdAt)}</p>
-              <p><span className="text-gray-500 inline-block w-40">Status</span>{STATUS_LABEL[statusTampilanPermintaan(detail.status, detail.payload.bagian)].label}</p>
+              <p><span className="text-gray-500 inline-block w-40">Status</span>{STATUS_LABEL[statusTampilanPermintaan(detail.status, detail.payload.bagian ?? detail.requester?.department ?? undefined)].label}</p>
               <p><span className="text-gray-500 inline-block w-40">Periode</span>{detail.payload.periode || '-'}</p>
               <p><span className="text-gray-500 inline-block w-40">Status Pembelian</span>{purchaseLabel(detail)}</p>
               {detail.payload.notes && <p><span className="text-gray-500 inline-block w-40">Catatan</span>{detail.payload.notes}</p>}

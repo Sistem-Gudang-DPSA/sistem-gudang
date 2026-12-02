@@ -80,6 +80,14 @@ describe('default pemohon Gudang dari akun login', () => {
     }
   });
 
+  it('memakai identitas profil (nama, jabatan, bagian) bila akun memilikinya', () => {
+    installFakeApi(routes);
+    render(<AuthUserProvider user={{ ...user, fullName: 'Imelda', position: 'Koordinator Gudang', department: 'Gudang Bahan Baku' }}><GudangForm /></AuthUserProvider>);
+    for (const [label, value] of [['Bagian / Sub Bagian', 'Gudang Bahan Baku'], ['Nama pemohon', 'Imelda'], ['Jabatan', 'Koordinator Gudang']]) {
+      expect((screen.getByRole('textbox', { name: label }) as HTMLInputElement).value).toBe(value);
+    }
+  });
+
   it('mempertahankan identitas permintaan lama ketika diedit meskipun ada default akun', () => {
     installFakeApi(routes);
     render(<AuthUserProvider user={user}><Form permintaan={existing} basePath={basePath} editing readOnlyPemohon initialPemohon={{ bagian: 'Produksi', namaPemohon: user.username, jabatan: user.roleName }} /></AuthUserProvider>);
