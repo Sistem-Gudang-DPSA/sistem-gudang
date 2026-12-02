@@ -144,6 +144,31 @@ Kelola Data User sekarang menampilkan user asli dari database (bukan
 lagi cuma yang dibuat di sesi browser), dengan tombol Edit dan Hapus
 yang berfungsi.
 
+**Update ketiga:** Form Tambah/Edit User tidak lagi menampilkan field Role
+Akses terpisah. **Bagian** adalah dropdown grup divisi/role: role `Koor X`
+dan `Staf X` dalam domain yang sama digabung jadi satu opsi (`Superadmin`,
+`Gudang`, `PPIC`, `Purchasing`; domain `inventory` ditampilkan sebagai
+`Gudang`). **Jabatan** ditampilkan sejajar dengan Bagian dan hanya berisi
+jabatan milik Bagian yang dipilih, dengan label pendek tanpa nama bagian:
+`Koor`, `Staf`, `Supervisor`, dan seterusnya (bukan `Koor PPIC`/`Staf PPIC`).
+Master `GET /superadmin/positions` yang masih menyimpan nama lengkap
+(`Koor PPIC`) dipotong otomatis saat ditampilkan dan saat disimpan.
+
+Saat jabatan dipilih, `roleId` yang dikirim ke backend diarahkan ke role
+di Bagian itu yang namanya diawali label jabatan (`Staf` → role `Staf PPIC`,
+`Koor` → role `Koor PPIC`); jika tidak ada, ke role pemilik jabatan. Field
+`department` tidak diinput manual, nilainya diambil dari label Bagian yang
+dipilih. Saat Bagian diganti dan label jabatan yang sama tersedia di bagian
+baru, jabatan dipertahankan dan `roleId` dipetakan ulang; kalau tidak
+tersedia, jabatan dikosongkan.
+
+Tombol **Tambah Role Baru** tetap membuka form cepat nama role + divisi
+lewat `POST /superadmin/roles` (permission `role.create`), sedangkan
+**Tambah Jabatan** memakai `POST /superadmin/positions` (permission
+`user.create`). Jabatan lama yang belum ada di master tetap bisa dipilih
+saat edit dan ditandai "(jabatan lama)"; jabatan itu dilepas kalau Bagian
+diganti ke bagian yang tidak memilikinya.
+
 Belum dikerjakan, masih menunggu backend:
 
 - Asumsi bahwa `roleName` persis sama dengan segmen URL dashboard

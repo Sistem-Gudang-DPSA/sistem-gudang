@@ -5,14 +5,15 @@ import type { PurchaseOrder } from './types';
 
 // PO aktif (bukan batal) milik satu permintaan pembelian, lengkap dengan barisnya.
 // Dibutuhkan untuk menandai baris permintaan yang sudah dipesan saat membuat PO berikutnya.
-export function usePoPermintaan(approvalRequestId: number) {
+export function usePoPermintaan(approvalRequestId: number, enabled = true) {
   const { data, loading, error, reload } = useApiData(
     async () => {
+      if (!enabled) return [];
       const list = await fetchAllPages((page, pageSize) => listPurchaseOrders({ page, pageSize, approvalRequestId }));
       const details = await Promise.all(list.map((po) => getPurchaseOrder(po.id)));
       return details.filter((po) => po.status !== 'CANCELLED');
     },
-    `po-permintaan|${approvalRequestId}`,
+    `po-permintaan|${approvalRequestId}|${enabled}`,
     'Gagal memuat daftar PO.',
   );
   const pos: PurchaseOrder[] = data ?? [];
