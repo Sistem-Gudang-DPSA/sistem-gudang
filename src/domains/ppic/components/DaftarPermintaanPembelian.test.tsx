@@ -107,6 +107,109 @@ describe('Daftar permintaan Gudang tanpa cetak', () => {
   });
 });
 
+describe('Qty Beli pada detail permintaan Gudang', () => {
+  const permissions = ['approval.view', 'purchase-order.view'];
+  const po = (id: number, status: string, barang: { lineIndex?: number; jumlah: number }[]) => ({ id, approvalRequestId: 1, status, barang });
+  const openDetail = async (id = 1) => {
+    await openActions(id);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Detail' }));
+    return screen.getByRole('columnheader', { name: 'Qty Beli' }).closest('table')!;
+  };
+
+  it('menjumlahkan Qty Beli per indeks barang dari seluruh halaman PO tersimpan tanpa menghitung PO batal atau baris tanpa indeks', async () => {
+    const request = row(1, 'approved', { purchaseStatus: 'PURCHASED' });
+    request.payload.items.push({ ...request.payload.items[0], proyek: 'Proyek lain' });
+    const api = installFakeApi({
+      'GET /api/v1/approvals': paged([request]),
+      'GET /api/v1/purchase-orders': (req: FakeRequest) => paged(Number(req.query.get('page')) === 1 ? [{ id: 11 }, { id: 12 }, { id: 13 }] : [{ id: 14 }], { total: 101 }),
+      'GET /api/v1/purchase-orders/11': po(11, 'DRAFT', [{ lineIndex: 0, jumlah: 8 }, { lineIndex: 1, jumlah: 2 }]),
+      'GET /api/v1/purchase-orders/12': po(12, 'ISSUED', [{ lineIndex: 0, jumlah: 4 }, { lineIndex: 1, jumlah: 1 }]),
+      'GET /api/v1/purchase-orders/13': po(13, 'CANCELLED', [{ lineIndex: 0, jumlah: 99 }]),
+      'GET /api/v1/purchase-orders/14': po(14, 'RECEIVED', [{ jumlah: 99 }]),
+    });
+    render(withUser(<PermintaanPembelianGudang />, permissions));
+    await screen.findByText('2 barang');
+    expect(api.calls('GET /api/v1/purchase-orders')).toHaveLength(0);
+    const table = await openDetail();
+    expect(within(table).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['Tanggal', 'Supplier', 'Nama Barang', 'QTY', 'Qty Beli', 'Satuan', 'Proyek', 'No SPK', 'Keterangan', 'Tanggal Kirim']);
+    await within(table).findByText('12');
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(rows.map((row) => within(row).getAllByRole('cell').slice(3, 5).map((cell) => cell.textContent))).toEqual([['5', '12'], ['5', '3']]);
+    expect(api.calls('GET /api/v1/purchase-orders')).toHaveLength(2);
+    for (const call of api.calls('GET /api/v1/purchase-orders')) expect(call.query.get('approvalRequestId')).toBe('1');
+    for (const id of [11, 12, 13, 14]) expect(api.calls(`GET /api/v1/purchase-orders/${id}`)).toHaveLength(1);
+  });
+
+  it('menampilkan tanda pengganti untuk barang yang belum dibuatkan PO tanpa menyalin QTY permintaan', async () => {
+    installFakeApi({ 'GET /api/v1/approvals': paged([row(1, 'pending')]), 'GET /api/v1/purchase-orders': paged([]) });
+    render(withUser(<PermintaanPembelianGudang />, permissions));
+    const table = await openDetail();
+    await waitFor(() => expect(within(table).queryByText('Memuat...')).toBeNull());
+    expect(within(within(table).getAllByRole('row')[1]).getAllByRole('cell').slice(3, 5).map((cell) => cell.textContent)).toEqual(['5', '-']);
+  });
+
+  it.each(['purchase-request.create', 'approval.view'])('tidak meminta data PO tanpa purchase-order.view untuk akun %s', async (permission) => {
+    const api = installFakeApi({ 'GET /api/v1/approvals': paged([row(1, 'approved')]) });
+    render(withUser(<PermintaanPembelianGudang />, [permission]));
+    const table = await openDetail();
+    expect(within(table).getByText('Tidak tersedia')).not.toBeNull();
+    expect(screen.getByText('Qty Beli tidak tersedia karena akun tidak memiliki izin melihat PO.')).not.toBeNull();
+    expect(api.calls('GET /api/v1/purchase-orders')).toHaveLength(0);
+  });
+
+  it('menampilkan kegagalan rincian PO tanpa total parsial dan dapat dicoba lagi', async () => {
+    let failed = true;
+    installFakeApi({
+      'GET /api/v1/approvals': paged([row(1, 'approved')]),
+      'GET /api/v1/purchase-orders': paged([{ id: 11 }, { id: 12 }]),
+      'GET /api/v1/purchase-orders/11': po(11, 'ISSUED', [{ lineIndex: 0, jumlah: 8 }]),
+      'GET /api/v1/purchase-orders/12': () => failed ? fail(500, 'Rincian PO gagal dimuat') : po(12, 'ISSUED', [{ lineIndex: 0, jumlah: 4 }]),
+    });
+    render(withUser(<PermintaanPembelianGudang />, permissions));
+    const table = await openDetail();
+    expect((await screen.findByRole('alert')).textContent).toContain('Rincian PO gagal dimuat');
+    expect(within(table).getByText('Tidak tersedia')).not.toBeNull();
+    expect(within(table).queryByText('8')).toBeNull();
+    failed = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Coba lagi muat Qty Beli' }));
+    await within(table).findByText('12');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('memuat ulang Qty Beli saat detail dibuka kembali dan menjaga data tiap permintaan', async () => {
+    let qty = 8;
+    const api = installFakeApi({
+      'GET /api/v1/approvals': paged([row(1, 'approved'), row(2, 'approved')]),
+      'GET /api/v1/purchase-orders': (req: FakeRequest) => paged(req.query.get('approvalRequestId') === '1' ? [{ id: 11 }] : []),
+      'GET /api/v1/purchase-orders/11': () => po(11, 'ISSUED', [{ lineIndex: 0, jumlah: qty }]),
+    });
+    render(withUser(<PermintaanPembelianGudang />, permissions));
+    const first = await openDetail();
+    await within(first).findByText('8');
+    fireEvent.click(screen.getByRole('button', { name: 'Tutup' }));
+    qty = 6;
+    const reopened = await openDetail();
+    await within(reopened).findByText('6');
+    expect(within(reopened).queryByText('8')).toBeNull();
+    expect(api.calls('GET /api/v1/purchase-orders/11')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'Tutup' }));
+    const second = await openDetail(2);
+    await waitFor(() => expect(within(second).queryByText('Memuat...')).toBeNull());
+    expect(within(within(second).getAllByRole('row')[1]).getAllByRole('cell')[4].textContent).toBe('-');
+    expect(api.calls('GET /api/v1/purchase-orders').at(-1)!.query.get('approvalRequestId')).toBe('2');
+  });
+
+  it('tidak menambahkan kolom atau memuat PO pada modal detail PPIC', async () => {
+    const api = installFakeApi({ 'GET /api/v1/approvals': paged([row(1, 'approved')]) });
+    render(withUser(<DaftarPermintaanPembelianPPIC />, permissions));
+    await openActions();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Detail' }));
+    expect(screen.getByText('Tanggal Pengajuan')).not.toBeNull();
+    expect(screen.queryByRole('columnheader', { name: 'Qty Beli' })).toBeNull();
+    expect(api.calls('GET /api/v1/purchase-orders')).toHaveLength(0);
+  });
+});
+
 describe('DaftarPermintaanPembelian', () => {
   it('PPIC memiliki tombol pengajuan baru menuju form PPIC', async () => {
     installFakeApi({ 'GET /api/v1/approvals': paged([row(1, 'pending')]) });
@@ -242,6 +345,59 @@ describe('permissions', () => {
 
 
 describe('purchase status and edit links', () => {
+  it.each([
+    ['PPIC', DaftarPermintaanPembelianReview],
+    ['Gudang', PermintaanPembelianGudang],
+  ])('permintaan buatan PPIC yang sudah masuk Purchasing tampil Disetujui di daftar %s', async (_division, Component) => {
+    const request = row(1, 'pending', { currentStepOrder: 3, purchaseStatus: 'NOT_PURCHASED' });
+    request.payload.bagian = 'PPIC';
+    const api = installFakeApi({ 'GET /api/v1/approvals': paged([request]) });
+    render(withUser(<Component />, ['purchase-request.create']));
+    const status = await screen.findByText('Disetujui');
+    expect(status.className).toContain('bg-green-100');
+    expect(screen.queryByText('Diajukan')).toBeNull();
+    expect(api.calls('POST /api/v1/approvals/1/approve')).toHaveLength(0);
+  });
+
+  it.each([['PPIC', 1], ['PPIC', 2], [' ppic ', 2], ['PPIC', undefined]] as const)('langsung menampilkan permintaan %s sebagai Disetujui walaupun tahap backend masih %s', async (bagian, currentStepOrder) => {
+    const request = row(1, 'pending', { currentStepOrder });
+    request.payload.bagian = bagian;
+    const api = installFakeApi({ 'GET /api/v1/approvals': paged([request]) });
+    render(withUser(<DaftarPermintaanPembelianReview />, ['purchase-request.create']));
+    expect((await screen.findByText('Disetujui')).className).toContain('bg-green-100');
+    expect(screen.queryByText('Diajukan')).toBeNull();
+    expect(api.calls('POST /api/v1/approvals/1/approve')).toHaveLength(0);
+  });
+
+  it.each(['Gudang', 'Gudang Bahan Baku', 'PPIC Lain', ''])('tetap menampilkan Diajukan untuk pengaju %s yang belum disetujui PPIC', async (bagian) => {
+    const request = row(1, 'pending', { currentStepOrder: 2 });
+    request.payload.bagian = bagian;
+    installFakeApi({ 'GET /api/v1/approvals': paged([request]) });
+    render(withUser(<DaftarPermintaanPembelianReview />, ['purchase-request.approve']));
+    expect(await screen.findByText('Diajukan')).not.toBeNull();
+    expect(screen.queryByText('Disetujui')).toBeNull();
+  });
+
+  it.each([['rejected', 'Ditolak'], ['revision_requested', 'Perlu Revisi'], ['cancelled', 'Dibatalkan']])('mempertahankan status %s pada permintaan PPIC', async (status, label) => {
+    const request = row(1, status, { currentStepOrder: 2 });
+    request.payload.bagian = 'PPIC';
+    installFakeApi({ 'GET /api/v1/approvals': paged([request]) });
+    render(withUser(<DaftarPermintaanPembelianReview />, ['purchase-request.create']));
+    expect(await screen.findByText(label)).not.toBeNull();
+    expect(screen.queryByText('Disetujui')).toBeNull();
+  });
+
+  it('menampilkan Disetujui secara konsisten di daftar dan modal detail', async () => {
+    const request = row(1, 'pending', { currentStepOrder: 2 });
+    request.payload.bagian = 'PPIC';
+    installFakeApi({ 'GET /api/v1/approvals': paged([request]) });
+    render(withUser(<DaftarPermintaanPembelianPPIC />, ['approval.view']));
+    await screen.findByText('Disetujui');
+    await openActions();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Detail' }));
+    expect(screen.getByText('Status').parentElement!.textContent).toBe('StatusDisetujui');
+  });
+
   it('uses purchase progress rather than approval status and keeps Gudang links in Gudang', async () => {
     installFakeApi({ 'GET /api/v1/approvals': paged([
       row(1, 'pending', { purchaseStatus: 'NOT_PURCHASED' }),

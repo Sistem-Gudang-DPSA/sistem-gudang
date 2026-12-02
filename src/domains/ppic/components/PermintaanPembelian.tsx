@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { formatAngka, formatTanggal } from '@/domains/ppic/data/dokubah';
-import { AKSI_LABEL, fetchPermintaan, rekap_pembelian_path, revisiPath, type PermintaanPembelian } from '@/domains/ppic/data/pembelian';
+import { AKSI_LABEL, fetchPermintaan, rekap_pembelian_path, revisiPath, statusTampilanPermintaan, type PermintaanPembelian } from '@/domains/ppic/data/pembelian';
 import { useApiData } from '@/shared/lib/use-api-data';
 import { getPurchaseRequestMapping } from '@/domains/purchasing/api';
 import StatusBadge, { type BadgeTone } from '@/shared/components/StatusBadge';
@@ -107,7 +107,7 @@ export default function PermintaanPembelianPPIC({ backPath = rekap_pembelian_pat
 
   return (
     <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 pb-10">
-      {header({ api: permintaan.statusApi, label: permintaan.status })}
+      {header({ api: statusTampilanPermintaan(permintaan.statusApi, permintaan.bagian), label: permintaan.status })}
 
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
         <h2 className="text-base font-bold text-gray-900 text-center mb-6">Permintaan Pembelian</h2>

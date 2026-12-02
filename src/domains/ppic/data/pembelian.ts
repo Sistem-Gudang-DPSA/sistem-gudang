@@ -38,8 +38,14 @@ export const STATUS_LABEL: Record<ApprovalStatus, StatusPermintaan> = {
   cancelled: 'Dibatalkan',
 };
 
-export const statusPersetujuanPermintaan = (request: Pick<ApprovalRequest, 'status' | 'currentStepOrder'>): StatusPermintaan =>
-  request.status === 'pending' && request.currentStepOrder === 2 ? 'Menunggu PPIC'
+export const isPemohonPpic = (bagian?: string) => bagian?.trim().toUpperCase() === 'PPIC';
+
+export const statusTampilanPermintaan = (status: ApprovalStatus, bagian?: string): ApprovalStatus =>
+  status === 'pending' && isPemohonPpic(bagian) ? 'approved' : status;
+
+export const statusPersetujuanPermintaan = (request: Pick<ApprovalRequest, 'status' | 'currentStepOrder' | 'payload'>): StatusPermintaan =>
+  statusTampilanPermintaan(request.status, request.payload?.bagian) === 'approved' ? 'Disetujui'
+    : request.status === 'pending' && request.currentStepOrder === 2 ? 'Menunggu PPIC'
     : request.status === 'pending' && request.currentStepOrder === 3 ? 'Menunggu Purchasing'
       : STATUS_LABEL[request.status];
 
@@ -72,7 +78,12 @@ export const fetchPermintaanList = async ({ page = 1, search = '', sortBy, sortD
 
 export const fetchPermintaan = async (id: string): Promise<PermintaanPembelian> => {
   const { request, actions } = await getApprovalDetail(id);
-  return { ...toPermintaan(request), riwayat: actions };
+  const riwayat = actions.map((action) => action.action === 'approved' && /^Auto-approved:\s*requester's own domain\.?$/i.test(action.note?.trim() ?? '')
+    ? action.stepOrder === 2 || isPemohonPpic(request.payload?.bagian)
+      ? { ...action, note: 'Permintaan dibuat dan disetujui otomatis oleh PPIC.' }
+      : { ...action, action: 'submitted', note: 'Pengajuan permintaan oleh pemohon.' }
+    : action);
+  return { ...toPermintaan(request), riwayat };
 };
 
 export const permintaan_pembelian_path = '/dashboard/ppic/transaksi/permintaan-pembelian';
@@ -80,6 +91,7 @@ export const permintaan_pembelian_path = '/dashboard/ppic/transaksi/permintaan-p
 export const revisiPath = (id: number | string) => `${permintaan_pembelian_path}/${id}/revisi`;
 
 export const AKSI_LABEL: Record<string, string> = {
+  submitted: 'Diajukan',
   approved: 'Disetujui',
   rejected: 'Ditolak',
   revision_requested: 'Minta Revisi',

@@ -24,7 +24,7 @@ const STATUS_TONE: Record<ApprovalStatus, BadgeTone> = {
 };
 
 export default function RekapPembelian() {
-  return <RekapPembelianReport showKedatangan />;
+  return <RekapPembelianReport showKedatangan splitRequestColumns />;
 }
 
 // Kedatangan dihitung dari status PO: semua PO aktif harus RECEIVED.
@@ -40,9 +40,11 @@ function kedatangan(pos: PurchaseOrder[] | undefined) {
 export function RekapPembelianReport({
   lihatPath = lihatPermintaanPath,
   showKedatangan = false,
+  splitRequestColumns = false,
 }: {
   lihatPath?: (id: number | string) => string;
   showKedatangan?: boolean;
+  splitRequestColumns?: boolean;
 }) {
   const [searchQuery, setSearchQuery] = useState('');
   const filterKey = searchQuery.trim();
@@ -56,6 +58,7 @@ export function RekapPembelianReport({
   );
   const filteredData = result?.rows ?? [];
   const total = result?.total ?? 0;
+  const columnCount = 5 + Number(showKedatangan) + Number(splitRequestColumns);
 
   const idKey = filteredData.map((item) => item.id).join(',');
   const { data: kedatanganMap } = useApiData(
@@ -96,20 +99,22 @@ export function RekapPembelianReport({
 
         {/* Tabel */}
         <div className="overflow-x-auto">
-          <table className={`w-full ${showKedatangan ? 'min-w-[60rem]' : 'min-w-[52rem]'} table-fixed text-left text-sm whitespace-nowrap`}>
+          <table className={`w-full ${splitRequestColumns ? 'min-w-[80rem]' : showKedatangan ? 'min-w-[60rem]' : 'min-w-[52rem]'} table-fixed text-left text-sm whitespace-nowrap`}>
             <colgroup>
               <col className="w-16" />
-              <col className="w-[20%]" />
-              <col className="w-[26%]" />
-              <col className="w-[26%]" />
-              {showKedatangan && <col className="w-[16%]" />}
+              <col className={splitRequestColumns ? 'w-[12%]' : 'w-[20%]'} />
+              {splitRequestColumns && <col className="w-[12%]" />}
+              <col className={splitRequestColumns ? 'w-[24%]' : 'w-[26%]'} />
+              <col className={splitRequestColumns ? 'w-[14%]' : 'w-[26%]'} />
+              {showKedatangan && <col className={splitRequestColumns ? 'w-[18%]' : 'w-[16%]'} />}
               <col />
             </colgroup>
             <thead className="bg-gray-50/80 text-gray-600 font-semibold border-b border-gray-100">
               <tr>
                 <th scope="col" className="px-6 py-4 w-16 text-center">No</th>
                 <th scope="col" className="px-6 py-4">Tanggal</th>
-                <th scope="col" className="px-6 py-4">Permintaan</th>
+                {splitRequestColumns && <th scope="col" className="px-6 py-4 whitespace-normal">Divisi Pengajuan</th>}
+                <th scope="col" className="px-6 py-4">{splitRequestColumns ? 'Detail Barang' : 'Permintaan'}</th>
                 <th scope="col" className="px-6 py-4">Status</th>
                 {showKedatangan && <th scope="col" className="px-6 py-4">Kedatangan</th>}
                 <th scope="col" className="px-6 py-4">Aksi</th>
@@ -120,7 +125,12 @@ export function RekapPembelianReport({
                 <tr key={item.id} className="hover:bg-[#FF8A00]/5 transition-colors">
                   <td className="px-6 py-4 text-gray-500 text-center font-medium">{(page - 1) * 20 + index + 1}.</td>
                   <td className="px-6 py-4 text-gray-500 font-bold">{formatTanggal(item.tanggal)}</td>
-                  <td className="px-6 py-4 text-gray-700 whitespace-normal break-words">{item.permintaan}</td>
+                  {splitRequestColumns && <td className="px-6 py-4 text-gray-700 whitespace-normal break-words">{item.bagian.trim() || '-'}</td>}
+                  <td className="px-6 py-4 text-gray-700 whitespace-normal break-words">{splitRequestColumns ? <>
+                    <p className="mb-1 text-xs text-gray-500">{item.barang.length} barang</p>
+                    <ul className="space-y-1">{item.barang.map((barang, i) => <li key={i}>{`${barang.namaBarang || '-'} — ${barang.qty ?? '-'} ${barang.satuan || '-'}`}</li>)}</ul>
+                    {item.catatan && <p className="mt-1 text-xs text-gray-500">{item.catatan}</p>}
+                  </> : item.permintaan}</td>
                   <td className="px-6 py-4">
                     <StatusBadge tone={STATUS_TONE[item.statusApi]}>{item.status}</StatusBadge>
                   </td>
@@ -140,14 +150,14 @@ export function RekapPembelianReport({
               ))}
               {(loading || error) && (
                 <tr>
-                  <td colSpan={showKedatangan ? 6 : 5} className={`px-6 py-10 text-center ${error ? 'text-red-500' : 'text-gray-400 italic'}`}>
+                  <td colSpan={columnCount} className={`px-6 py-10 text-center ${error ? 'text-red-500' : 'text-gray-400 italic'}`}>
                     {error || 'Memuat data...'}
                   </td>
                 </tr>
               )}
               {!loading && !error && filteredData.length === 0 && (
                 <tr>
-                  <td colSpan={showKedatangan ? 6 : 5} className="px-6 py-10 text-center text-gray-400 italic">
+                  <td colSpan={columnCount} className="px-6 py-10 text-center text-gray-400 italic">
                     Data tidak ditemukan.
                   </td>
                 </tr>

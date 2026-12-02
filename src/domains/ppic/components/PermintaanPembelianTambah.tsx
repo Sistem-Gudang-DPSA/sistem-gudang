@@ -76,6 +76,16 @@ export default function TambahPermintaanPembelianPPIC({ permintaan, basePath = p
   const patchRow = (index: number, patch: Partial<Row>) =>
     setTableData((prev) => prev.map((row, i) => (i === index ? { ...row, ...patch } : row)));
 
+  const hapusBaris = (index: number) => {
+    setTableData((prev) => prev.filter((_, i) => i !== index));
+    setBarisAktif(null);
+    setRowErrors((prev) => Object.fromEntries(
+      Object.entries(prev)
+        .filter(([i]) => Number(i) !== index)
+        .map(([i, message]) => [Number(i) > index ? Number(i) - 1 : Number(i), message]),
+    ));
+  };
+
   // Gudang tidak menetapkan supplier; pilihan supplier dilakukan Purchasing.
   const tambahDariRekomendasi = (item: ItemListRow) => {
     const barisBaru = { ...emptyRow, itemId: item.id, stok: item.stock, namaBarang: item.name, satuan: item.unit, supplier: isGudang ? '' : item.supplierName ?? '', qty: String(qtySaranRestock(item)) };
@@ -231,21 +241,6 @@ export default function TambahPermintaanPembelianPPIC({ permintaan, basePath = p
                 )}
               </div>
               <div className="flex items-center">
-                <span className="w-45 text-[15px] font-semibold text-gray-700">Bagian/Sub bagian</span>
-                <span className="w-8 text-center text-gray-700 font-semibold">:</span>
-                {readOnlyPemohon ? (
-                  <input aria-label="Bagian / Sub Bagian" type="text" readOnly value={header.bagian} className="flex-1 max-w-xs border border-gray-200 bg-gray-50/50 rounded-lg py-2 px-4 text-sm text-gray-800 focus:outline-none" />
-                ) : (
-                <select aria-label="Bagian / Sub Bagian" value={header.bagian} onChange={(e) => setHeader({ ...header, bagian: e.target.value })} className="flex-1 max-w-xs border border-gray-200 bg-gray-50/50 rounded-lg py-2 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500 focus:bg-white text-gray-800 placeholder-gray-400 transition-all duration-200">
-                  <option value="">Pilih bagian / sub bagian</option>
-                  {header.bagian && !PILIHAN_PEMOHON_PEMBELIAN.bagian.includes(header.bagian) && <option value={header.bagian}>{header.bagian}</option>}
-                  {PILIHAN_PEMOHON_PEMBELIAN.bagian.map((value) => <option key={value} value={value}>{value}</option>)}
-                </select>
-                )}
-              </div>
-            </div>
-            <div className="flex flex-col gap-5">
-              <div className="flex items-center">
                 <span className="w-45 text-[15px] font-semibold text-gray-700">Jabatan</span>
                 <span className="w-8 text-center text-gray-700 font-semibold">:</span>
                 {readOnlyPemohon ? (
@@ -255,6 +250,21 @@ export default function TambahPermintaanPembelianPPIC({ permintaan, basePath = p
                   <option value="">Pilih jabatan</option>
                   {header.jabatan && !PILIHAN_PEMOHON_PEMBELIAN.jabatan.includes(header.jabatan) && <option value={header.jabatan}>{header.jabatan}</option>}
                   {PILIHAN_PEMOHON_PEMBELIAN.jabatan.map((value) => <option key={value} value={value}>{value}</option>)}
+                </select>
+                )}
+              </div>
+            </div>
+            <div className="flex flex-col gap-5">
+              <div className="flex items-center">
+                <span className="w-45 text-[15px] font-semibold text-gray-700">Bagian/Sub bagian</span>
+                <span className="w-8 text-center text-gray-700 font-semibold">:</span>
+                {readOnlyPemohon ? (
+                  <input aria-label="Bagian / Sub Bagian" type="text" readOnly value={header.bagian} className="flex-1 max-w-xs border border-gray-200 bg-gray-50/50 rounded-lg py-2 px-4 text-sm text-gray-800 focus:outline-none" />
+                ) : (
+                <select aria-label="Bagian / Sub Bagian" value={header.bagian} onChange={(e) => setHeader({ ...header, bagian: e.target.value })} className="flex-1 max-w-xs border border-gray-200 bg-gray-50/50 rounded-lg py-2 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500 focus:bg-white text-gray-800 placeholder-gray-400 transition-all duration-200">
+                  <option value="">Pilih bagian / sub bagian</option>
+                  {header.bagian && !PILIHAN_PEMOHON_PEMBELIAN.bagian.includes(header.bagian) && <option value={header.bagian}>{header.bagian}</option>}
+                  {PILIHAN_PEMOHON_PEMBELIAN.bagian.map((value) => <option key={value} value={value}>{value}</option>)}
                 </select>
                 )}
               </div>
@@ -418,7 +428,7 @@ export default function TambahPermintaanPembelianPPIC({ permintaan, basePath = p
                       </td>
                       <td className="p-0 border border-gray-300"><input aria-label={`Keterangan baris ${i + 1}`} type="text" value={row.keterangan} maxLength={500} onChange={(e) => handleChange(i, 'keterangan', e.target.value)} className="w-full min-w-0 bg-transparent px-2 py-2.5 focus:outline-orange-400" /></td>
                       <td className="p-0 border border-gray-300 text-center">
-                        <button type="button" aria-label={`Hapus baris ${i + 1}`} title="Hapus baris" onClick={() => patchRow(i, { ...emptyRow })} className="inline-flex h-11 w-full items-center justify-center text-red-500 hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-orange-400"><Trash2 className="h-3.5 w-3.5" /></button>
+                        <button type="button" aria-label={`Hapus baris ${i + 1}`} title="Hapus baris" onClick={() => hapusBaris(i)} className="inline-flex h-11 w-full items-center justify-center text-red-500 hover:bg-red-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-orange-400"><Trash2 className="h-3.5 w-3.5" /></button>
                       </td>
                     </tr>
                   ))}
@@ -426,9 +436,8 @@ export default function TambahPermintaanPembelianPPIC({ permintaan, basePath = p
               </table>
             </div>
           </div>
+          <button type="button" onClick={() => setTableData((rows) => [...rows, { ...emptyRow }])} className="mb-6 text-sm font-semibold text-orange-600">+ Baris</button>
         </div>
-
-        <button type="button" onClick={() => setTableData((rows) => [...rows, { ...emptyRow }])} className="mb-6 text-sm font-semibold text-orange-600">+ Tambah Baris</button>
         <div className="grid grid-cols-2 gap-8 mb-8 text-center text-sm text-gray-600">
           <div>Dibuat<p className="mt-12 font-semibold">Kepala Gudang</p></div>
           <div>Disetujui Oleh<p className="mt-12 font-semibold">{basePath === gudang_permintaan_pembelian_path ? 'PPIC' : penyetujuPermintaanPembelian(header.bagian)}</p></div>

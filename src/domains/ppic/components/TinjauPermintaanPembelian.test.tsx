@@ -13,6 +13,101 @@ const row = (step = 2, status = 'pending') => ({
   id: 7, type: 'purchase-request', requestedBy: 12, requestedByDomainId: 1, currentStepOrder: step, cycle: 1, status, createdAt: '2026-11-23T00:00:00Z',
   payload: { bagian: 'Gudang', namaPemohon: 'imel', jabatan: 'Staff', tanggalPengajuan: '2026-11-23', items: [{ namaBarang: 'Triplex', qty: 2, satuan: 'Lbr', proyek: 'PT MAJU JAYA' }] },
 });
+const autoApproval = {
+  id: 1, approvalRequestId: 7, stepOrder: 1, cycle: 1, domainId: 1, actorId: 12, actorName: 'admin',
+  action: 'approved', note: "Auto-approved: requester's own domain.", createdAt: '2026-11-23T00:00:00Z',
+};
+
+it.each([[1, 1], [2, 1], [3, 2]])('permintaan buatan PPIC langsung tampil Disetujui pada tahap backend %s dan riwayat langkah %s', async (step, historyStep) => {
+  const request = row(step);
+  request.payload.bagian = 'PPIC';
+  const api = installFakeApi({
+    'GET /api/v1/approvals/7': { request, actions: [{ ...autoApproval, stepOrder: historyStep, actorName: 'PPIC Pemohon' }] },
+  });
+  render(withUser(<Tinjau />, ['purchase-request.create']));
+  const approved = (await screen.findByText('PPIC Pemohon')).closest('tr')!;
+  expect(within(approved).getByText('Disetujui')).not.toBeNull();
+  expect(within(approved).getByText('Permintaan dibuat dan disetujui otomatis oleh PPIC.')).not.toBeNull();
+  expect(screen.queryByText('Diajukan')).toBeNull();
+  expect(screen.getByText('Disetujui', { selector: 'span' }).className).toContain('bg-green-100');
+  expect(screen.getByText('Permintaan dibuat PPIC dan disetujui otomatis.')).not.toBeNull();
+  expect(screen.queryByText('Menunggu PPIC')).toBeNull();
+  for (const name of ['Setuju', 'Tolak', 'Revisi']) expect(screen.queryByRole('button', { name })).toBeNull();
+  expect(api.calls('POST /api/v1/approvals/7/approve')).toHaveLength(0);
+});
+
+it.each(["Auto-approved: requester's own domain.", "Auto-approved: requester's own domain"])('menampilkan pengajuan otomatis sebagai Diajukan sebelum PPIC menyetujui: %s', async (note) => {
+  const api = installFakeApi({ 'GET /api/v1/approvals/7': { request: row(), actions: [{ ...autoApproval, note }] } });
+  render(withUser(<Tinjau />, ['purchase-request.approve']));
+  const historyRow = (await screen.findByText('Diajukan')).closest('tr')!;
+  expect(within(historyRow).getByText('admin')).not.toBeNull();
+  expect(within(historyRow).getByText('23/11/2026')).not.toBeNull();
+  expect(within(historyRow).getByText('Pengajuan permintaan oleh pemohon.')).not.toBeNull();
+  expect(screen.queryByText('Disetujui')).toBeNull();
+  expect(screen.queryByText(note)).toBeNull();
+  expect(screen.getByText('Menunggu PPIC')).not.toBeNull();
+  for (const name of ['Setuju', 'Tolak', 'Revisi']) expect(screen.getByRole('button', { name })).not.toBeNull();
+  expect(api.calls('POST /api/v1/approvals/7/approve')).toHaveLength(0);
+});
+
+it('menampilkan keputusan Disetujui setelah PPIC menekan Setuju dan riwayat berhasil dimuat ulang', async () => {
+  let approved = false;
+  const manualApproval = { ...autoApproval, id: 2, stepOrder: 2, actorId: 22, actorName: 'Koordinator PPIC', note: null };
+  const api = installFakeApi({
+    'GET /api/v1/approvals/7': () => ({ request: row(approved ? 3 : 2), actions: approved ? [autoApproval, manualApproval] : [autoApproval] }),
+    'POST /api/v1/approvals/7/approve': () => { approved = true; return null; },
+  });
+  render(withUser(<Tinjau />, ['purchase-request.approve']));
+  await screen.findByText('Diajukan');
+  expect(screen.queryByText('Disetujui')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Setuju' }));
+  const decisionRow = (await screen.findByText('Disetujui')).closest('tr')!;
+  expect(within(decisionRow).getByText('Koordinator PPIC')).not.toBeNull();
+  expect(screen.getByText('Diajukan')).not.toBeNull();
+  expect(screen.getByText('Menunggu Purchasing')).not.toBeNull();
+  expect(screen.queryByRole('button', { name: 'Setuju' })).toBeNull();
+  expect(api.calls('POST /api/v1/approvals/7/approve')).toHaveLength(1);
+});
+
+it('tidak menampilkan persetujuan ketika aksi Setuju gagal disimpan', async () => {
+  installFakeApi({
+    'GET /api/v1/approvals/7': { request: row(), actions: [autoApproval] },
+    'POST /api/v1/approvals/7/approve': fail(500, 'Persetujuan gagal disimpan'),
+  });
+  render(withUser(<Tinjau />, ['purchase-request.approve']));
+  fireEvent.click(await screen.findByRole('button', { name: 'Setuju' }));
+  expect((await screen.findByRole('alert')).textContent).toBe('Persetujuan gagal disimpan');
+  expect(screen.getByText('Diajukan')).not.toBeNull();
+  expect(screen.queryByText('Disetujui')).toBeNull();
+  expect(screen.getByRole('button', { name: 'Setuju' })).toHaveProperty('disabled', false);
+});
+
+it('mempertahankan keputusan nyata putaran sebelumnya dan hanya mengubah label pengajuan otomatis', async () => {
+  const previous = [
+    { ...autoApproval, id: 2, stepOrder: 2, actorName: 'PPIC Lama', note: 'Barang sesuai' },
+    { ...autoApproval, id: 3, stepOrder: 3, actorName: 'Purchasing Lama', action: 'revision_requested', note: 'Perbaiki jumlah' },
+  ];
+  installFakeApi({ 'GET /api/v1/approvals/7': { request: { ...row(), cycle: 2 }, actions: [...previous, { ...autoApproval, id: 4, cycle: 2 }] } });
+  render(withUser(<Tinjau />, ['purchase-request.approve']));
+  const submitted = (await screen.findByText('Diajukan')).closest('tr')!;
+  expect(within(submitted).getByText('2')).not.toBeNull();
+  const approved = screen.getByText('Disetujui').closest('tr')!;
+  expect(within(approved).getByText('PPIC Lama')).not.toBeNull();
+  expect(within(approved).getByText('1')).not.toBeNull();
+  expect(within(approved).getByText('Barang sesuai')).not.toBeNull();
+  expect(screen.getByText('Minta Revisi')).not.toBeNull();
+  expect(screen.getByText('Perbaiki jumlah')).not.toBeNull();
+  expect(screen.getByRole('button', { name: 'Setuju' })).not.toBeNull();
+});
+
+it('tetap menampilkan pengajuan tanpa persetujuan palsu untuk pembaca tanpa izin menyetujui', async () => {
+  const api = installFakeApi({ 'GET /api/v1/approvals/7': { request: row(), actions: [autoApproval] } });
+  render(withUser(<Tinjau />, ['approval.view']));
+  await screen.findByText('Diajukan');
+  expect(screen.queryByText('Disetujui')).toBeNull();
+  for (const name of ['Setuju', 'Tolak', 'Revisi']) expect(screen.queryByRole('button', { name })).toBeNull();
+  expect(api.calls('POST /api/v1/approvals/7/approve')).toHaveLength(0);
+});
 
 it('PPIC sees incoming requests with review links and its own new-request action, no requester editing', async () => {
   installFakeApi({ 'GET /api/v1/approvals': paged([row()]) });
