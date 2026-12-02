@@ -33,14 +33,14 @@ beforeEach(() => { push.mockReset(); cetak.cetakLaporan.mockClear(); });
 describe('default pemohon Gudang dari akun login', () => {
   const user: AuthUser = { id: 9, username: 'imel', email: 'imel@x.id', roleId: 2, roleName: 'Koordinator Inventory', isSuperadmin: false, domainCode: 'inventory', permissions: ['purchase-request.create'] };
 
-  it('menata identitas dalam dua kolom: Nama/Bagian di kiri, Jabatan/Tanggal di kanan', () => {
+  it('menata identitas dalam dua kolom: Nama/Jabatan di kiri, Bagian/Tanggal di kanan', () => {
     installFakeApi(routes);
     render(<AuthUserProvider user={user}><GudangForm /></AuthUserProvider>);
     const kiri = screen.getByLabelText('Nama pemohon').parentElement!.parentElement!;
-    const kanan = screen.getByLabelText('Jabatan').parentElement!.parentElement!;
+    const kanan = screen.getByLabelText('Bagian / Sub Bagian').parentElement!.parentElement!;
     expect(within(kiri.children[0] as HTMLElement).getByLabelText('Nama pemohon')).not.toBeNull();
-    expect(within(kiri.children[1] as HTMLElement).getByLabelText('Bagian / Sub Bagian')).not.toBeNull();
-    expect(within(kanan.children[0] as HTMLElement).getByLabelText('Jabatan')).not.toBeNull();
+    expect(within(kiri.children[1] as HTMLElement).getByLabelText('Jabatan')).not.toBeNull();
+    expect(within(kanan.children[0] as HTMLElement).getByLabelText('Bagian / Sub Bagian')).not.toBeNull();
     expect(within(kanan.children[1] as HTMLElement).getByLabelText('Tanggal Pengajuan')).not.toBeNull();
   });
 

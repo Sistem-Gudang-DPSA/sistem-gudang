@@ -176,7 +176,7 @@ Ketiga pilihan berdiri sendiri dan wajib terisi sebelum mengajukan.
 Nilainya dikirim sebagai `bagian`, `namaPemohon`, dan `jabatan` pada payload
 permintaan. Saat membuka data lama, nilai yang belum ada di daftar dummy tetap
 muncul dan dipertahankan saat disimpan. Identitas ditata dalam dua kolom:
-**Nama** dan **Bagian/Sub bagian** di kiri, **Jabatan** dan **Tanggal Pengajuan**
+**Nama** dan **Jabatan** di kiri, **Bagian/Sub bagian** dan **Tanggal Pengajuan**
 di kanan; pada layar sempit kedua kolom bertumpuk. Lebar nilai dibatasi
 sekitar 320 px agar tidak terlalu panjang.
 
