@@ -1,6 +1,6 @@
 import { apiClient, toQuery } from "@/shared/lib/api-client";
 import type { PaginatedResult, ListParams, SortParams } from "@/domains/inventory/types";
-import type { AuditLog, AuditLogParams, BugReport, BugReportStatus, CreatedUser, CreateRoleInput, CreateUserInput, Domain, Permission, Role, UpdateRoleInput, UpdateUserInput, UserAccount } from "./types";
+import type { AuditLog, AuditLogParams, BugReport, BugReportStatus, CreatedUser, CreatePositionInput, CreateRoleInput, CreateUserInput, Domain, Permission, Position, Role, UpdateRoleInput, UpdateUserInput, UserAccount } from "./types";
 
 export function listRoles() {
   return apiClient.get<Role[]>("/api/v1/superadmin/roles");
@@ -8,6 +8,15 @@ export function listRoles() {
 
 export function listPermissions() {
   return apiClient.get<Permission[]>("/api/v1/superadmin/permissions");
+}
+
+// Jabatan master for the user form, one list per role.
+export function listPositions() {
+  return apiClient.get<Position[]>("/api/v1/superadmin/positions");
+}
+
+export function createPosition(input: CreatePositionInput) {
+  return apiClient.post<Position>("/api/v1/superadmin/positions", input);
 }
 
 export function listDomains() {
