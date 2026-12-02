@@ -31,6 +31,19 @@ export interface Permission {
   domainId: number | null;
 }
 
+// Jabatan master, one list per role. The user form only offers the positions of
+// the selected role, so role PPIC cannot be paired with a gudang jabatan.
+export interface Position {
+  id: number;
+  roleId: number;
+  name: string;
+}
+
+export interface CreatePositionInput {
+  roleId: number;
+  name: string;
+}
+
 export interface CreateUserInput {
   username: string;
   email: string;
