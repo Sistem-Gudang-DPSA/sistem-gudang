@@ -192,6 +192,13 @@ export interface PurchaseRequestPayload {
   notes?: string;
 }
 
+// Identity frozen on the request/action when it was written, so later profile edits keep the history.
+export interface ApprovalIdentity {
+  name: string | null;
+  position: string | null;
+  department: string | null;
+}
+
 export interface ApprovalRequest {
   purchaseStatus?: 'NOT_PURCHASED' | 'PARTIALLY_PURCHASED' | 'PURCHASED';
   id: number;
@@ -204,6 +211,8 @@ export interface ApprovalRequest {
   cycle: number;
   status: ApprovalStatus;
   createdAt: string;
+  // Snapshot of the requester's identity at submission time.
+  requester?: ApprovalIdentity | null;
 }
 
 export interface ApprovalAction {
@@ -214,6 +223,8 @@ export interface ApprovalAction {
   domainId: number;
   actorId: number;
   actorName?: string | null;
+  // Snapshot of the actor's identity at action time.
+  actor?: ApprovalIdentity | null;
   action: "approved" | "rejected" | "revision_requested" | string;
   note: string | null;
   createdAt: string;

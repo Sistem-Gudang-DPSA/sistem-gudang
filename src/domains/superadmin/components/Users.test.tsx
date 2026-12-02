@@ -5,7 +5,20 @@ import Users from './Users';
 
 vi.setConfig({ testTimeout: 20000 });
 
-const user = (id: number, over = {}) => ({ id, username: `user${id}`, email: `u${id}@x.id`, roleId: 2, roleName: 'ppic', createdAt: '2026-01-02', updatedAt: null, ...over });
+const user = (id: number, over = {}) => ({
+  id,
+  username: `user${id}`,
+  email: `u${id}@x.id`,
+  fullName: `Nama ${id}`,
+  position: 'Staf',
+  department: 'PPIC',
+  phone: null,
+  roleId: 2,
+  roleName: 'ppic',
+  createdAt: '2026-01-02',
+  updatedAt: null,
+  ...over,
+});
 const roles = [{ id: 1, name: 'superadmin', domainId: null }, { id: 2, name: 'ppic', domainId: 1 }, { id: 3, name: 'gudang', domainId: 2 }];
 
 function setup(routes: Record<string, unknown> = {}) {
@@ -46,10 +59,10 @@ describe('Users list', () => {
     await screen.findByText('user1');
     fireEvent.click(screen.getByText('2'));
     await waitFor(() => expect(lastQuery(api).get('page')).toBe('2'));
-    fireEvent.change(ph('Cari username, email, atau role...'), { target: { value: 'bud' } });
+    fireEvent.change(ph('Cari nama, username, email, atau role...'), { target: { value: 'bud' } });
     await waitFor(() => expect(lastQuery(api).get('search')).toBe('bud'));
     expect(lastQuery(api).get('page')).toBe('1');
-    expect(ph('Cari username, email, atau role...').maxLength).toBe(100);
+    expect(ph('Cari nama, username, email, atau role...').maxLength).toBe(100);
   });
 
   it('shows empty state and load error', async () => {
@@ -72,6 +85,14 @@ describe('Users form', () => {
     expect(ph('Min. 8 karakter').maxLength).toBe(100);
     expect(ph('Min. 8 karakter').minLength).toBe(8);
     expect(ph('Min. 8 karakter').required).toBe(true);
+    expect(ph('Budi Santoso').maxLength).toBe(150);
+    expect(ph('Budi Santoso').required).toBe(true);
+    expect(ph('Staf PPIC').maxLength).toBe(100);
+    expect(ph('Staf PPIC').required).toBe(true);
+    expect(ph('PPIC').maxLength).toBe(100);
+    expect(ph('PPIC').required).toBe(true);
+    expect(ph('0812-3456-7890').maxLength).toBe(30);
+    expect(ph('0812-3456-7890').required).toBe(false);
   });
 
   it('username is lowercased with whitespace removed', async () => {
@@ -90,18 +111,45 @@ describe('Users form', () => {
     expect(roleBtn('ppic').className).not.toContain('border-blue-500');
   });
 
-  it('create POSTs username, email, password, numeric roleId and reloads', async () => {
+  it('create POSTs username, email, password, identity, numeric roleId and reloads', async () => {
     const api = setup({ 'POST /api/v1/superadmin/users': { id: 9 } });
     await openAdd();
     fireEvent.change(ph('johndoe'), { target: { value: 'budi' } });
     fireEvent.change(ph('john@example.com'), { target: { value: 'budi@x.id' } });
+    fireEvent.change(ph('Budi Santoso'), { target: { value: 'Budi Santoso' } });
+    fireEvent.change(ph('Staf PPIC'), { target: { value: 'Staf PPIC' } });
+    fireEvent.change(ph('PPIC'), { target: { value: 'PPIC' } });
     fireEvent.change(ph('Min. 8 karakter'), { target: { value: 'rahasia123' } });
     fireEvent.click(roleBtn('gudang'));
     submitForm();
     await waitFor(() => expect(api.calls('POST /api/v1/superadmin/users')).toHaveLength(1));
-    expect(api.calls('POST /api/v1/superadmin/users')[0].body).toEqual({ username: 'budi', email: 'budi@x.id', password: 'rahasia123', roleId: 3 });
+    expect(api.calls('POST /api/v1/superadmin/users')[0].body).toEqual({
+      username: 'budi',
+      email: 'budi@x.id',
+      password: 'rahasia123',
+      roleId: 3,
+      fullName: 'Budi Santoso',
+      position: 'Staf PPIC',
+      department: 'PPIC',
+    });
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Tambah User Baru' })).toBeNull());
     expect(api.calls('GET /api/v1/superadmin/users').length).toBeGreaterThan(1);
+  });
+
+  it('sends the optional phone on create when filled', async () => {
+    const api = setup({ 'POST /api/v1/superadmin/users': { id: 9 } });
+    await openAdd();
+    fireEvent.change(ph('johndoe'), { target: { value: 'budi' } });
+    fireEvent.change(ph('john@example.com'), { target: { value: 'budi@x.id' } });
+    fireEvent.change(ph('Budi Santoso'), { target: { value: 'Budi Santoso' } });
+    fireEvent.change(ph('Staf PPIC'), { target: { value: 'Staf PPIC' } });
+    fireEvent.change(ph('PPIC'), { target: { value: 'PPIC' } });
+    fireEvent.change(ph('0812-3456-7890'), { target: { value: '0812-3456-7890' } });
+    fireEvent.change(ph('Min. 8 karakter'), { target: { value: 'rahasia123' } });
+    fireEvent.click(roleBtn('gudang'));
+    submitForm();
+    await waitFor(() => expect(api.calls('POST /api/v1/superadmin/users')).toHaveLength(1));
+    expect(api.calls('POST /api/v1/superadmin/users')[0].body).toMatchObject({ phone: '0812-3456-7890' });
   });
 
   it('requires all fields incl. password and role on create', async () => {
@@ -119,6 +167,9 @@ describe('Users form', () => {
     await openAdd();
     fireEvent.change(ph('johndoe'), { target: { value: 'budi' } });
     fireEvent.change(ph('john@example.com'), { target: { value: 'budi@x.id' } });
+    fireEvent.change(ph('Budi Santoso'), { target: { value: 'Budi Santoso' } });
+    fireEvent.change(ph('Staf PPIC'), { target: { value: 'Staf PPIC' } });
+    fireEvent.change(ph('PPIC'), { target: { value: 'PPIC' } });
     fireEvent.change(ph('Min. 8 karakter'), { target: { value: 'pendek' } });
     fireEvent.click(roleBtn('ppic'));
     submitForm();
@@ -143,6 +194,9 @@ describe('Users form', () => {
     await clickUserAction('user2', 'Edit user');
     await screen.findByRole('heading', { name: 'Edit User' });
     expect(ph('johndoe').value).toBe('user2');
+    expect(ph('Budi Santoso').value).toBe('Nama 2');
+    expect(ph('Staf PPIC').value).toBe('Staf');
+    expect(ph('PPIC').value).toBe('PPIC');
     expect(ph('Min. 8 karakter').value).toBe('');
     expect(ph('Min. 8 karakter').required).toBe(false);
     expect(roleBtn('gudang').className).toContain('border-blue-500');
@@ -150,7 +204,47 @@ describe('Users form', () => {
     fireEvent.click(roleBtn('ppic'));
     submitForm();
     await waitFor(() => expect(api.calls('PUT /api/v1/superadmin/users/2')).toHaveLength(1));
-    expect(api.calls('PUT /api/v1/superadmin/users/2')[0].body).toEqual({ username: 'baru', email: 'u2@x.id', roleId: 2 });
+    expect(api.calls('PUT /api/v1/superadmin/users/2')[0].body).toEqual({
+      username: 'baru',
+      email: 'u2@x.id',
+      roleId: 2,
+      fullName: 'Nama 2',
+      position: 'Staf',
+      department: 'PPIC',
+      phone: null,
+    });
+  });
+
+  it('edit sends a filled phone and clears it when emptied', async () => {
+    const api = setup({ 'PUT /api/v1/superadmin/users/1': { id: 1 }, 'GET /api/v1/superadmin/users': paged([user(1, { phone: '0812' })]) });
+    await screen.findByText('user1');
+    await clickUserAction('user1', 'Edit user');
+    await screen.findByRole('heading', { name: 'Edit User' });
+    expect(ph('0812-3456-7890').value).toBe('0812');
+    fireEvent.change(ph('0812-3456-7890'), { target: { value: '0899' } });
+    submitForm();
+    await waitFor(() => expect(api.calls('PUT /api/v1/superadmin/users/1')).toHaveLength(1));
+    expect(api.calls('PUT /api/v1/superadmin/users/1')[0].body).toMatchObject({ phone: '0899' });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Aksi user user1' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Edit user' }));
+    await screen.findByRole('heading', { name: 'Edit User' });
+    fireEvent.change(ph('0812-3456-7890'), { target: { value: '' } });
+    submitForm();
+    await waitFor(() => expect(api.calls('PUT /api/v1/superadmin/users/1')).toHaveLength(2));
+    expect(api.calls('PUT /api/v1/superadmin/users/1')[1].body).toMatchObject({ phone: null });
+  });
+
+  it('rejects a create without the printed identity', async () => {
+    const api = setup();
+    await openAdd();
+    fireEvent.change(ph('johndoe'), { target: { value: 'budi' } });
+    fireEvent.change(ph('john@example.com'), { target: { value: 'budi@x.id' } });
+    fireEvent.change(ph('Min. 8 karakter'), { target: { value: 'rahasia123' } });
+    fireEvent.click(roleBtn('gudang'));
+    submitForm();
+    expect(await screen.findByText('Lengkapi semua data.')).not.toBeNull();
+    expect(api.calls('POST /api/v1/superadmin/users')).toHaveLength(0);
   });
 
   it('edit sends password when filled', async () => {
@@ -168,6 +262,9 @@ describe('Users form', () => {
     await (async () => { setup({ 'POST /api/v1/superadmin/users': fail(409, 'Email sudah terdaftar') }); await openAdd(); })();
     fireEvent.change(ph('johndoe'), { target: { value: 'budi' } });
     fireEvent.change(ph('john@example.com'), { target: { value: 'budi@x.id' } });
+    fireEvent.change(ph('Budi Santoso'), { target: { value: 'Budi Santoso' } });
+    fireEvent.change(ph('Staf PPIC'), { target: { value: 'Staf PPIC' } });
+    fireEvent.change(ph('PPIC'), { target: { value: 'PPIC' } });
     fireEvent.change(ph('Min. 8 karakter'), { target: { value: 'rahasia123' } });
     fireEvent.click(roleBtn('gudang'));
     submitForm();

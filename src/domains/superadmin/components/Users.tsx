@@ -18,7 +18,16 @@ import ActionIcon from "@/shared/components/ActionIcon";
 import SortableTh, { useSort } from "@/shared/components/SortableTh";
 
 
-const emptyForm = { username: "", email: "", password: "", roleId: "" };
+const emptyForm = {
+  username: "",
+  email: "",
+  password: "",
+  roleId: "",
+  fullName: "",
+  position: "",
+  department: "",
+  phone: "",
+};
 
 export default function UserManagementPage() {
   const canCreate = useCan("user.create");
@@ -59,7 +68,17 @@ export default function UserManagementPage() {
 
   const handleEdit = (user: UserAccount) => {
     setEditingId(user.id);
-    setFormData({ username: user.username, email: user.email, password: "", roleId: String(user.roleId) });
+    setFormData({
+      username: user.username,
+      email: user.email,
+      password: "",
+      roleId: String(user.roleId),
+      // Old accounts may still miss the identity; prefill what the backfill could not fill.
+      fullName: user.fullName ?? user.username,
+      position: user.position ?? "",
+      department: user.department ?? "",
+      phone: user.phone ?? "",
+    });
     setError("");
     setShowModal(true);
   };
@@ -78,7 +97,15 @@ export default function UserManagementPage() {
     e.preventDefault();
     setError("");
 
-    if (!formData.username || !formData.email || !formData.roleId || (!editingId && !formData.password)) {
+    if (
+      !formData.username ||
+      !formData.email ||
+      !formData.roleId ||
+      !formData.fullName.trim() ||
+      !formData.position.trim() ||
+      !formData.department.trim() ||
+      (!editingId && !formData.password)
+    ) {
       setError("Lengkapi semua data.");
       return;
     }
@@ -95,6 +122,10 @@ export default function UserManagementPage() {
           username: formData.username,
           email: formData.email,
           roleId: Number(formData.roleId),
+          fullName: formData.fullName.trim(),
+          position: formData.position.trim(),
+          department: formData.department.trim(),
+          phone: formData.phone.trim() || null,
           ...(formData.password ? { password: formData.password } : {}),
         });
       } else {
@@ -103,6 +134,10 @@ export default function UserManagementPage() {
           email: formData.email,
           password: formData.password,
           roleId: Number(formData.roleId),
+          fullName: formData.fullName.trim(),
+          position: formData.position.trim(),
+          department: formData.department.trim(),
+          ...(formData.phone.trim() ? { phone: formData.phone.trim() } : {}),
         });
       }
       reload();
@@ -165,7 +200,7 @@ export default function UserManagementPage() {
           </div>
           <input
             type="text"
-            placeholder="Cari username, email, atau role..."
+            placeholder="Cari nama, username, email, atau role..."
             className="w-full pl-10 pr-4 py-2.5 bg-white border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all text-sm"
             value={searchTerm}
             maxLength={100}
@@ -191,17 +226,18 @@ export default function UserManagementPage() {
                 <th scope="col" className="px-6 py-4 text-xs font-bold text-gray-400 uppercase tracking-wider">No</th>
                 <SortableTh label="Username & Email" sortKey="username" sort={sort} onSort={handleSort} className="px-6 py-4 text-xs font-bold text-gray-400 uppercase tracking-wider" />
                 <SortableTh label="Role" sortKey="roleName" sort={sort} onSort={handleSort} className="px-6 py-4 text-xs font-bold text-gray-400 uppercase tracking-wider" />
+                <th className="px-6 py-4 text-xs font-bold text-gray-400 uppercase tracking-wider">Jabatan & Bagian</th>
                 <SortableTh label="Dibuat" sortKey="createdAt" sort={sort} onSort={handleSort} className="px-6 py-4 text-xs font-bold text-gray-400 uppercase tracking-wider" />
                 <th className="px-6 py-4 text-xs font-bold text-gray-400 uppercase tracking-wider text-right">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 text-sm">
               {loading && (
-                <tr><td colSpan={5} className="px-6 py-12 text-center text-gray-400">Memuat data...</td></tr>
+                <tr><td colSpan={6} className="px-6 py-12 text-center text-gray-400">Memuat data...</td></tr>
               )}
               {!loading && users.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-6 py-12 text-center text-gray-400">
+                  <td colSpan={6} className="px-6 py-12 text-center text-gray-400">
                     Tidak ada data user ditemukan.
                   </td>
                 </tr>
@@ -215,7 +251,8 @@ export default function UserManagementPage() {
                         {user.username.charAt(0).toUpperCase()}
                       </div>
                       <div>
-                        <div className="font-bold text-gray-800">{user.username}</div>
+                        <div className="font-bold text-gray-800">{user.fullName ?? user.username}</div>
+                        {user.fullName && <div className="text-xs text-gray-500">{user.username}</div>}
                         <div className="text-xs text-gray-500">{user.email}</div>
                       </div>
                     </div>
@@ -225,6 +262,11 @@ export default function UserManagementPage() {
                       {getRoleIcon(user.roleName)}
                       {user.roleName}
                     </div>
+                  </td>
+                  <td className="px-6 py-4">
+                    <div className="text-gray-800 text-xs font-semibold">{user.position ?? '-'}</div>
+                    <div className="text-xs text-gray-500">{user.department ?? '-'}</div>
+                    {user.phone && <div className="text-xs text-gray-400">{user.phone}</div>}
                   </td>
                   <td className="px-6 py-4 text-gray-500 text-xs">
                     {user.createdAt
@@ -255,7 +297,7 @@ export default function UserManagementPage() {
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={() => setShowModal(false)}></div>
-          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden animate-in zoom-in duration-300">
+          <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto animate-in zoom-in duration-300">
             <div className="p-6">
               <div className="flex items-center justify-between mb-6">
                 <div className="flex items-center gap-3">
@@ -294,6 +336,60 @@ export default function UserManagementPage() {
                     className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all text-sm"
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Nama Lengkap</label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={150}
+                    placeholder="Budi Santoso"
+                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all text-sm"
+                    value={formData.fullName}
+                    onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Jabatan</label>
+                    <input
+                      type="text"
+                      required
+                      maxLength={100}
+                      placeholder="Staf PPIC"
+                      className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all text-sm"
+                      value={formData.position}
+                      onChange={(e) => setFormData({ ...formData, position: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Bagian</label>
+                    <input
+                      type="text"
+                      required
+                      maxLength={100}
+                      placeholder="PPIC"
+                      className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all text-sm"
+                      value={formData.department}
+                      onChange={(e) => setFormData({ ...formData, department: e.target.value })}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">
+                    No. HP <span className="font-normal text-gray-400">(opsional)</span>
+                  </label>
+                  <input
+                    type="tel"
+                    maxLength={30}
+                    placeholder="0812-3456-7890"
+                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none transition-all text-sm"
+                    value={formData.phone}
+                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                   />
                 </div>
 

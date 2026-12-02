@@ -36,20 +36,35 @@ export interface CreateUserInput {
   email: string;
   password: string;
   roleId: number;
+  // Identity printed on approval forms, required by the API on create.
+  fullName: string;
+  position: string;
+  department: string;
+  phone?: string;
 }
 
 export interface CreatedUser {
   id: number;
   username: string;
   email: string;
+  fullName: string | null;
+  position: string | null;
+  department: string | null;
+  phone: string | null;
   roleId: number;
-  createdAt: string;
+  roleName: string;
+  createdAt: string | null;
+  updatedAt: string | null;
 }
 
 export interface UserAccount {
   id: number;
   username: string;
   email: string;
+  fullName: string | null;
+  position: string | null;
+  department: string | null;
+  phone: string | null;
   roleId: number;
   roleName: string;
   createdAt: string | null;
@@ -61,6 +76,11 @@ export interface UpdateUserInput {
   email?: string;
   password?: string;
   roleId?: number;
+  fullName?: string;
+  position?: string;
+  department?: string;
+  // null clears the stored phone number.
+  phone?: string | null;
 }
 
 export type BugReportStatus = "OPEN" | "DIPROSES" | "SELESAI";
