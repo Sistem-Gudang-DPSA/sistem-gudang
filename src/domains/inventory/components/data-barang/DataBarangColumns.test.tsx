@@ -69,3 +69,12 @@ describe.each([
     expect(within(table).queryByRole('columnheader', { name: 'Supplier' })).toBeNull();
   });
 });
+
+describe('harga di Data Barang', () => {
+  it.each([['Produksi', Produksi, false], ['Keuangan', Keuangan, true]] as const)('%s', async (_division, Page, shown) => {
+    installFakeApi({ ...routes, 'GET /api/v1/items': paged([item]) });
+    render(withUser(<Page />, [], true));
+    await screen.findByText('Material uji');
+    expect(screen.queryByRole('columnheader', { name: /Harga/ }) !== null).toBe(shown);
+  });
+});

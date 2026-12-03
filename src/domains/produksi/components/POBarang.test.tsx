@@ -10,7 +10,7 @@ vi.mock('@/shared/lib/download', () => ({ downloadBlob: vi.fn() }));
 
 const po = {
   id: 1, nomorPo: 'PO-1', tanggalPo: '2026-05-01T00:00:00Z', supplierName: 'Supplier A', status: 'PARTIALLY_RECEIVED',
-  barang: [{ id: 11, noSpk: 'SPK-9', kodeBarang: 'BRG-1', namaBarang: 'Triplex', satuan: 'lbr', jumlah: 10, qtyReceived: 4, sisa: 6 }],
+  barang: [{ id: 11, noSpk: 'SPK-9', kodeBarang: 'BRG-1', namaBarang: 'Triplex', satuan: 'lbr', jumlah: 10, qtyReceived: 4, sisa: 6, receipts: [{ inboundId: 3, date: '2026-05-04', qtyArrived: 4, statusQc: 'PASS', referenceNo: 'SJ-77', createdAt: '2026-05-04T00:00:00Z' }] }],
 };
 
 describe('produksi RealisasiSPK', () => {
@@ -19,9 +19,13 @@ describe('produksi RealisasiSPK', () => {
     render(<RealisasiSPK />);
     const row = (await screen.findByText('Triplex')).closest('tr')!;
     expect([...row.cells].map((c) => c.textContent)).toEqual(
-      expect.arrayContaining(['PO-1', 'SPK-9', 'BRG-1', '10', '4', '6', 'Supplier A', 'PARTIALLY_RECEIVED']),
+      expect.arrayContaining(['PO-1', 'SPK-9', 'BRG-1', '10', '4', '6', 'Supplier A', 'Diterima Sebagian']),
     );
-    expect(row.querySelector('a, button, input')).toBeNull();
+    expect(row.querySelectorAll('a, button, input')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Lihat Detail Triplex PO-1' }));
+    expect(screen.getByRole('dialog').textContent).toContain('SJ-77');
+    expect(screen.getByRole('dialog').textContent).not.toMatch(/harga/i);
+    fireEvent.click(screen.getByRole('button', { name: 'Tutup' }));
     fireEvent.click(screen.getByRole('button', { name: /excel/i }));
     expect(downloadBlob).toHaveBeenCalled();
   });

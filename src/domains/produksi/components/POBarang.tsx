@@ -6,12 +6,16 @@ import { useCan } from "@/domains/auth/user-context";
 import { toDateRange } from "@/domains/inventory/date";
 import { formatAngka, formatTanggal } from "@/domains/ppic/data/dokubah";
 import { getPurchaseOrder, listPurchaseOrders } from "@/domains/purchasing/api";
-import { STATUS_TONE } from "@/domains/purchasing/components/POBarang";
+import { PO_STATUS_LABEL, STATUS_TONE } from "@/domains/purchasing/components/POBarang";
 import DateFilter from "@/shared/components/DateFilter";
 import Pagination from "@/shared/components/Pagination";
 import SortableTh, { useSort } from "@/shared/components/SortableTh";
 import StatusBadge from "@/shared/components/StatusBadge";
 import { ExportExcellButton } from "@/shared/components/Tombol";
+import ActionIcon from "@/shared/components/ActionIcon";
+import RowActions from "@/shared/components/RowActions";
+import DetailPoModal from "./DetailPoModal";
+import type { PurchaseOrder, PurchaseOrderLine } from "@/domains/purchasing/types";
 import { downloadCsv } from "@/shared/lib/csv";
 import { mapConcurrent } from "@/shared/lib/map-concurrent";
 import { useApiData } from "@/shared/lib/use-api-data";
@@ -28,6 +32,7 @@ export default function RealisasiSPK() {
   const search = useDebouncedValue(searchQuery.trim());
   const { sort, toggle, params: sortParams } = useSort();
   const [showFilter, setShowFilter] = useState(false);
+  const [detail, setDetail] = useState<{ po: PurchaseOrder; line: PurchaseOrderLine } | null>(null);
   const [day, setDay] = useState("");
   const [month, setMonth] = useState("");
   const [year, setYear] = useState("");
@@ -56,7 +61,7 @@ export default function RealisasiSPK() {
       HEADERS,
       ...rows.map(({ po, line }, i) => [
         i + 1, po.tanggalPo.slice(0, 10), po.nomorPo, line.noSpk || "-", line.kodeBarang, line.namaBarang, line.satuan,
-        line.jumlah, line.qtyReceived ?? 0, line.sisa ?? line.jumlah, po.supplierName, po.status,
+        line.jumlah, line.qtyReceived ?? 0, line.sisa ?? line.jumlah, po.supplierName, PO_STATUS_LABEL[po.status] ?? po.status,
       ]),
     ]);
 
@@ -119,11 +124,12 @@ export default function RealisasiSPK() {
                     : label === "Status" ? <SortableTh key={label} label={label} sortKey="status" sort={sort} onSort={toggle} />
                       : <th key={label} scope="col" className="px-6 py-4">{label}</th>,
                 )}
+                <th scope="col" className="px-6 py-4 text-center">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-50">
-              {loading && <tr><td colSpan={HEADERS.length} className="px-6 py-6 text-center text-gray-400">Memuat data...</td></tr>}
-              {!loading && !error && rows.length === 0 && <tr><td colSpan={HEADERS.length} className="px-6 py-6 text-center text-gray-400">Belum ada barang PO.</td></tr>}
+              {loading && <tr><td colSpan={HEADERS.length + 1} className="px-6 py-6 text-center text-gray-400">Memuat data...</td></tr>}
+              {!loading && !error && rows.length === 0 && <tr><td colSpan={HEADERS.length + 1} className="px-6 py-6 text-center text-gray-400">Belum ada barang PO.</td></tr>}
               {rows.map(({ po, line }, i) => (
                 <tr key={line.id} className="hover:bg-purple-50/30 transition-colors">
                   <td className="px-6 py-4 text-gray-500">{i + 1}</td>
@@ -137,12 +143,18 @@ export default function RealisasiSPK() {
                   <td className="px-6 py-4">{formatAngka(line.qtyReceived ?? 0)}</td>
                   <td className="px-6 py-4">{formatAngka(line.sisa ?? line.jumlah)}</td>
                   <td className="px-6 py-4">{po.supplierName}</td>
-                  <td className="px-6 py-4"><StatusBadge tone={STATUS_TONE[po.status] ?? "gray"}>{po.status}</StatusBadge></td>
+                  <td className="px-6 py-4"><StatusBadge tone={STATUS_TONE[po.status] ?? "gray"}>{PO_STATUS_LABEL[po.status] ?? po.status}</StatusBadge></td>
+                  <td className="px-6 py-4">
+                    <div className="flex justify-center">
+                      <RowActions label={`Aksi ${line.namaBarang}`} items={[{ key: "detail", label: `Lihat Detail ${line.namaBarang} ${po.nomorPo}`, icon: <ActionIcon action="detail" />, onClick: () => setDetail({ po, line }) }]} />
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+        {detail && <DetailPoModal po={detail.po} line={detail.line} onClose={() => setDetail(null)} />}
         <Pagination page={page} pageSize={PAGE_SIZE} total={data?.total ?? 0} onPageChange={setPage} />
       </div>
     </div>
