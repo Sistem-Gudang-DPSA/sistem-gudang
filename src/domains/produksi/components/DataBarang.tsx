@@ -5,7 +5,6 @@ import { useCan } from "@/domains/auth/user-context";
 import type { ItemListRow } from "@/domains/inventory/types";
 import { DataBarangReport } from "@/domains/keuangan/components/DataBarang";
 import ActionIcon from "@/shared/components/ActionIcon";
-import RowActions from "@/shared/components/RowActions";
 import DetailBarangModal from "./DetailBarangModal";
 
 export default function DataBarang() {
@@ -17,7 +16,9 @@ export default function DataBarang() {
         showPrice={false}
         rowActions={canView ? (item) => (
           <div className="flex justify-center">
-            <RowActions label={`Aksi ${item.name}`} items={[{ key: "detail", label: `Lihat Detail ${item.name}`, icon: <ActionIcon action="detail" />, onClick: () => setDetail(item) }]} />
+            <button type="button" aria-label={`Lihat Detail ${item.name}`} onClick={() => setDetail(item)} className="flex h-10 items-center gap-2 rounded-lg px-2 text-sm font-medium text-gray-600 hover:bg-blue-100">
+              <ActionIcon action="detail" /> Detail
+            </button>
           </div>
         ) : undefined}
       />
