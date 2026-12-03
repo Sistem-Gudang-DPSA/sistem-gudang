@@ -31,6 +31,10 @@ const STATUS_TONE: Record<PurchaseOrderStatus, BadgeTone> = {
 };
 
 export default function POBarang() {
+  return <POBarangScreen />;
+}
+
+export function POBarangScreen({ readOnly = false, basePath }: { readOnly?: boolean; basePath?: string }) {
   const canView = useCan('purchase-order.view');
   const canUpdate = useCan('purchase-order.update');
   const canReview = useCan('purchase-request.approve');
@@ -98,7 +102,7 @@ export default function POBarang() {
       {/* Header */}
       <div className="mb-8">
         <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-gray-900 mb-1 uppercase">PO BARANG</h1>
-        <p className="text-gray-500 text-sm">Kelola pemesanan pembelian barang.</p>
+        <p className="text-gray-500 text-sm">{readOnly ? 'Lihat pemesanan pembelian barang.' : 'Kelola pemesanan pembelian barang.'}</p>
       </div>
 
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
@@ -213,9 +217,9 @@ export default function POBarang() {
                   <td className="px-6 py-4">
                     <div className="flex items-center justify-center">
                       <RowActions label={`Aksi PO ${item.nomorPo}`} items={[
-                        { key: 'detail', label: 'Lihat Detail PO', href: detailPoPath(item.id), icon: <ActionIcon action="detail" />, hidden: !canView },
-                        { key: 'edit', label: `Edit ${item.nomorPo}`, href: editPoPath(item.id), icon: <ActionIcon action="edit" />, hidden: !(canUpdate && item.status === 'DRAFT') },
-                        { key: 'request', label: 'Lihat Permintaan', href: lihatPermintaanPoPath(item.approvalRequestId ?? 0), icon: <ActionIcon action="detail" />, hidden: !(canReview && item.approvalRequestId !== null) },
+                        { key: 'detail', label: 'Lihat Detail PO', href: basePath ? `${basePath}/detail-po/${item.id}` : detailPoPath(item.id), icon: <ActionIcon action="detail" />, hidden: !canView },
+                        { key: 'edit', label: `Edit ${item.nomorPo}`, href: editPoPath(item.id), icon: <ActionIcon action="edit" />, hidden: !(!readOnly && canUpdate && item.status === 'DRAFT') },
+                        { key: 'request', label: 'Lihat Permintaan', href: lihatPermintaanPoPath(item.approvalRequestId ?? 0), icon: <ActionIcon action="detail" />, hidden: !(!readOnly && canReview && item.approvalRequestId !== null) },
                       ]} />
                     </div>
                   </td>

@@ -79,6 +79,7 @@ const rows: Row[] = [
   ['getChecklistDokubah', [3], 'GET /api/v1/checklist-dokubah/3', {}, undefined],
   ['saveChecklistDokubah', [3, { kepalaGroup: null }], 'PUT /api/v1/checklist-dokubah/3', {}, { kepalaGroup: null }],
   ['getMaterialRequest', [5], 'GET /api/v1/material-requests/5', {}, undefined],
+  ['createMaterialRequest', [{ requestDate: '2026-12-03', spk: 'SPK-1', productionItem: 'Meja', toolGroup: 'Kayu', lines: [{ itemId: 1, qty: 2 }] }, 'request-key-123'], 'POST /api/v1/material-requests', {}, { requestDate: '2026-12-03', spk: 'SPK-1', productionItem: 'Meja', toolGroup: 'Kayu', lines: [{ itemId: 1, qty: 2 }] }],
   ['exportRequestsReport', [{ q: 'z', ids: [1, 2] }], 'GET /api/v1/reports/requests/export', { q: 'z', ids: '1,2' }, undefined],
 ];
 

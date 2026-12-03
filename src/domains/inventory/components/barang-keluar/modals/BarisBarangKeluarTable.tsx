@@ -15,6 +15,7 @@ export default function BarisBarangKeluarTable({
   onPilihMaterial,
   patchBaris,
   setBaris,
+  manualOnly = false,
 }: {
   baris: BarisForm[];
   flashItemId: number | undefined;
@@ -23,6 +24,7 @@ export default function BarisBarangKeluarTable({
   onPilihMaterial: (key: string, itemId: string) => void;
   patchBaris: (key: string, patch: Partial<BarisForm>) => void;
   setBaris: (fn: (baris: BarisForm[]) => BarisForm[]) => void;
+  manualOnly?: boolean;
 }) {
   const adaBaris = baris.length > 0;
   return (
@@ -65,8 +67,8 @@ export default function BarisBarangKeluarTable({
                 colSpan={5}
                 className={`${formCellClass} px-4 py-8 text-center text-gray-400`}
               >
-                Belum ada barang. Tekan Scan Barang lalu scan QR
-                barang, atau Input Manual untuk memilih material.
+                {manualOnly ? "Belum ada barang. Tekan Input Manual untuk memilih material." : <>Belum ada barang. Tekan Scan Barang lalu scan QR
+                barang, atau Input Manual untuk memilih material.</>}
               </td>
             </tr>
           )}

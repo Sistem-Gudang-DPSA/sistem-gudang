@@ -146,7 +146,7 @@ tersebut tidak tampil di sidebar (`visibleNav`) tetapi tetap dipakai
 `canAccess`, sehingga URL-nya masih dijaga permission dan bukan terbuka bebas.
 Saat ini yang disembunyikan (#6):
 
-- Divisi **Gudang Barang Jadi** dan **Produksi**.
+- Divisi **Gudang Barang Jadi**.
 - Gudang: **Checklist Dokubah**, **Rekap Dokubah**, **Realisasi SPK**.
 - PPIC: **Penawaran Harga**, **Dokubah**, **SPK Internal & Mutasi Stok**,
   **Approval**.
@@ -167,6 +167,36 @@ memiliki `report.view` tetap tidak mendapat akses Keuangan.
 
 Untuk akun tanpa `domainCode`, navigasi mengikuti permission saja sehingga
 `report.view` juga menampilkan Keuangan.
+
+## Menu Produksi
+
+Divisi **Produksi** tampil untuk pengguna domain `produksi` dengan permission
+`item.view` atau `purchase-order.view`, serta superadmin. Menu yang tersedia:
+
+- **Master → Data Barang** (`/dashboard/produksi/master/data-barang`),
+  membutuhkan `item.view` dan hanya menampilkan data, pencarian, filter, serta
+  ekspor. Tidak ada aksi tambah, edit, hapus, pengaturan supplier, atau unggah foto.
+- **Transaksi → PO Barang** (`/dashboard/produksi/transaksi/po-barang`),
+  membutuhkan `purchase-order.view`. Daftar dan detail memakai komponen
+  Purchasing dalam mode hanya lihat; pencarian, filter, ekspor, dan cetak
+  tetap tersedia. Link detail dan kembali tetap berada di divisi Produksi.
+  Aksi edit, pembuatan PO, dan link permintaan Purchasing tidak ditampilkan,
+  termasuk saat superadmin membuka layar Produksi.
+- **Permintaan Barang** sementara disembunyikan dari menu Produksi, termasuk
+  untuk superadmin, melalui `PERMINTAAN_BARANG_ENABLED = false` di
+  `src/domains/produksi/features.ts`. URL
+  `/dashboard/produksi/transaksi/permintaan-barang` dialihkan ke dashboard
+  Produksi tanpa merender halaman, tombol pengajuan, atau memuat data permintaan.
+  Implementasi form SPK/Stok-Internal, detail, checklist, dan cetak tetap disimpan.
+  Pengaktifan kembali memakai penanda yang sama; checkbox dan Print pada daftar
+  memiliki penanda terpisah `PERMINTAAN_BARANG_PRINT_ENABLED`.
+
+Halaman awal Produksi membuka Data Barang jika diizinkan, atau PO Barang jika
+pengguna hanya memiliki izin baca PO. Halaman awal tidak mengarahkan pengguna
+ke Permintaan Barang selama fitur disembunyikan. Laporan Realisasi SPK tidak
+tersedia dalam menu atau akses pengguna Produksi. Akses tetap dijaga sesuai
+domain dan permission pengguna. Untuk akun tanpa `domainCode`, navigasi
+mengikuti permission barang atau PO.
 
 ## Laporan Masalah Superadmin
 

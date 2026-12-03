@@ -12,6 +12,10 @@ import DataBarangTable, { type BarangColumn, HargaCell, KategoriBadge, StokCell 
 import DataBarangToolbar, { FilterToggle } from '@/domains/inventory/components/data-barang/DataBarangToolbar';
 
 export default function DataBarangGudang() {
+  return <DataBarangScreen />;
+}
+
+export function DataBarangScreen({ exportFilename = 'Data_Barang_Keuangan.csv', description = 'Kelola master data barang dan lokasi inventaris gudang.' }: { exportFilename?: string; description?: string }) {
   const d = useDataBarang();
   const { dataBarang, total, selected, clearSelection, supplierName, locationCode } = d;
   const [printError, setPrintError] = useState("");
@@ -26,7 +30,7 @@ export default function DataBarangGudang() {
     try {
       const rows: unknown[][] = [['No', 'Kode Barang', 'Nama Barang', 'Supplier', 'Jumlah Stok', 'Satuan', 'Kategori', 'Harga', 'Lokasi']];
       dataBarang.forEach((item, index) => rows.push([index + 1, item.code ?? '-', item.name, supplierName(item.supplierId), item.stock, item.unit, item.category, item.price, locationCode(item.locationId)]));
-      downloadCsv('Data_Barang_Keuangan.csv', rows);
+      downloadCsv(exportFilename, rows);
     } catch (err) {
       setPrintError(err instanceof Error ? err.message : "Gagal export data barang.");
     }
@@ -52,7 +56,7 @@ export default function DataBarangGudang() {
       <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
         <div>
           <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-gray-900 mb-1">Data Barang</h1>
-          <p className="text-gray-500 text-sm">Kelola master data barang dan lokasi inventaris gudang.</p>
+          <p className="text-gray-500 text-sm">{description}</p>
         </div>
       </div>
 

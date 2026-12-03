@@ -26,6 +26,10 @@ const STATUS_TONE: Record<PurchaseOrderStatus, BadgeTone> = {
 };
 
 export default function DetailPOBarang() {
+  return <DetailPOBarangScreen />;
+}
+
+export function DetailPOBarangScreen({ readOnly = false, backPath = po_barang_path }: { readOnly?: boolean; backPath?: string }) {
   const { id } = useParams<{ id: string }>();
   const canView = useCan('purchase-order.view');
   const canUpdate = useCan('purchase-order.update');
@@ -39,7 +43,7 @@ export default function DetailPOBarang() {
   return (
     <div className="pb-10">
       <div className="flex items-center gap-3 mb-6">
-        <Link href={po_barang_path} aria-label="Kembali ke PO Barang" className="text-gray-800 hover:opacity-70"><ArrowLeft className="w-5 h-5" /></Link>
+        <Link href={backPath} aria-label="Kembali ke PO Barang" className="text-gray-800 hover:opacity-70"><ArrowLeft className="w-5 h-5" /></Link>
         <h1 className="text-[18px] font-extrabold text-black">Detail PO Barang</h1>
       </div>
       {!canView ? (
@@ -57,9 +61,9 @@ export default function DetailPOBarang() {
             <div className="flex items-center gap-3"><dt className="font-medium">Status</dt><dd><StatusBadge tone={STATUS_TONE[po.status] ?? 'gray'}>{po.status}</StatusBadge></dd></div>
             {po.submittedAt && <div className="flex items-center gap-3"><dt className="font-medium">Disubmit</dt><dd className="border border-gray-300 rounded-lg px-3 py-2">{formatTanggal(po.submittedAt.slice(0, 10))}</dd></div>}
           </dl>
-          {po.status === 'DRAFT' && <p className="mt-4 text-sm text-amber-700">PO masih berupa draf. Submit PO untuk membekukan harga dan mengizinkan penerimaan barang.</p>}
+          {po.status === 'DRAFT' && <p className="mt-4 text-sm text-amber-700">{readOnly ? 'PO masih berupa draf.' : 'PO masih berupa draf. Submit PO untuk membekukan harga dan mengizinkan penerimaan barang.'}</p>}
           {po.cancelReason && <p className="mt-4 text-sm text-red-600">Alasan Pembatalan: {po.cancelReason}</p>}
-          {canUpdate && po.status === 'DRAFT' && (
+          {!readOnly && canUpdate && po.status === 'DRAFT' && (
             <Link href={editPoPath(po.id)} className="mt-4 inline-block rounded-lg bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-100">Edit Draft PO</Link>
           )}
           <hr className={dividerClass} />
@@ -137,7 +141,7 @@ export default function DetailPOBarang() {
               ['Grand Total', formatRupiah(po.grandTotal)],
             ].map(([label, value]) => <div key={label} className={`flex items-center justify-between gap-4 ${label === 'Grand Total' ? 'border-t border-gray-400 pt-4 mt-6' : ''}`}><dt className="font-semibold uppercase text-xs">{label}</dt><dd className="w-40 sm:w-64 max-w-full shrink-0 border border-gray-300 rounded-lg px-3 py-2 text-right">{value}</dd></div>)}
           </dl>
-          {canReview && po.approvalRequestId !== null && (
+          {!readOnly && canReview && po.approvalRequestId !== null && (
             <Link href={lihatPermintaanPoPath(po.approvalRequestId)} className="inline-block mt-6 text-sm font-semibold text-orange-600 hover:underline">Lihat Permintaan Pembelian Asal</Link>
           )}
         </div>

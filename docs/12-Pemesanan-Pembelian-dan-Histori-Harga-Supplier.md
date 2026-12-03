@@ -93,6 +93,13 @@ berupa kode, nama, pajak vendor, satuan, dan kategori.
   `/dashboard/purchasing/transaksi/buat-po-barang/permintaan-pembelian/{id}`;
   panah kembali menuju daftar PO Barang. Detail permintaan dari Rekap
   Pembelian tetap memakai URL lama dan kembali ke Rekap Pembelian.
+- Produksi menyediakan daftar PO di `/dashboard/produksi/transaksi/po-barang`
+  dan detail di `/dashboard/produksi/transaksi/po-barang/detail-po/{id}`.
+  Keduanya membutuhkan `purchase-order.view`, membaca `GET /api/v1/purchase-orders`
+  dan `GET /api/v1/purchase-orders/{id}`, serta memakai komponen Purchasing
+  dalam mode hanya lihat. Link detail dan kembali tetap di Produksi; aksi edit
+  dan link permintaan Purchasing tidak tersedia meskipun akun memiliki izin
+  tambahan. Pencarian, filter, ekspor, dan cetak memakai alur yang sama.
 - Cetak massal: kolom centang berada di depan tabel; centang PO (per baris
   atau semua di halaman), tombol **Print** mengambil detail tiap PO lewat
   `GET /purchase-orders/{id}` lalu membuka satu dialog cetak. Pilihan bertahan lintas halaman, pencarian, filter tanggal,

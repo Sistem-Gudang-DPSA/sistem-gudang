@@ -64,9 +64,32 @@ describe("production sidebar", () => {
     expect(screen.getByText("Gudang")).not.toBeNull();
   });
 
+  it.each([true, false])("menampilkan menu Produksi untuk superadmin atau pengguna Produksi: superadmin=%s", (isSuperadmin) => {
+    render(<SidebarNav user={{ ...user, isSuperadmin, domainCode: isSuperadmin ? null : "produksi", permissions: isSuperadmin ? [] : ["item.view", "purchase-order.view", "material-request.view"] }} pathname="/dashboard/produksi/master/data-barang" />);
+    const section = screen.getByText("Produksi").closest("details")!;
+    const links = section.querySelectorAll("a");
+    expect(Array.from(links).map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["Data Barang", "/dashboard/produksi/master/data-barang"],
+      ["PO Barang", "/dashboard/produksi/transaksi/po-barang"],
+    ]);
+    expect(Array.from(section.querySelectorAll("summary")).map((summary) => summary.textContent)).toEqual(["Produksi", "Master", "Transaksi"]);
+    expect(links[0].className).toContain("bg-blue-500");
+  });
+
+  it.each(["material-request.view", "material-request.create"])("menyembunyikan link Permintaan Barang walaupun punya %s", (permission) => {
+    render(<SidebarNav user={{ ...user, isSuperadmin: false, domainCode: "produksi", permissions: [permission] }} pathname="/dashboard/produksi/transaksi/permintaan-barang" />);
+    expect(screen.queryByRole("link", { name: "Permintaan Barang", hidden: true })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Data Barang" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "PO Barang" })).toBeNull();
+  });
+
+  it("menyembunyikan menu Produksi tanpa permission baca barang atau PO", () => {
+    render(<SidebarNav user={{ ...user, isSuperadmin: false, domainCode: "produksi" }} pathname="/dashboard/produksi" />);
+    expect(screen.queryByText("Produksi")).toBeNull();
+  });
+
   it("tidak menampilkan divisi yang disembunyikan (#6)", () => {
     render(<SidebarNav user={user} pathname="/dashboard/superadmin" />);
-    expect(screen.queryByText("Produksi")).toBeNull();
     expect(screen.getByText("Keuangan")).toBeTruthy();
     expect(screen.queryByText("Gudang Barang Jadi")).toBeNull();
   });

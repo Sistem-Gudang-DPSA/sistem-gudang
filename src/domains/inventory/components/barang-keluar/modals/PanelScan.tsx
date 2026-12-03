@@ -11,11 +11,13 @@ export default function PanelScan({
   baris,
   pengambilOk,
   onTambahManual,
+  manualOnly = false,
 }: {
   scan: ReturnType<typeof useScanBarang>;
   baris: BarisForm[];
   pengambilOk: boolean;
   onTambahManual: () => void;
+  manualOnly?: boolean;
 }) {
   const {
     scanOpen, scanValue, setScanValue, scanError, setScanError, pendingScans, cameraOn, setCameraOn,
@@ -26,7 +28,7 @@ export default function PanelScan({
     <>
   {/* Daftar barang yang keluar, diisi dengan scan QR barang atau input manual */}
   <div className="flex flex-wrap gap-2">
-    <button
+    {!manualOnly && <button
       type="button"
       onClick={bukaScan}
       disabled={!pengambilOk}
@@ -34,7 +36,7 @@ export default function PanelScan({
     >
       <ScanLine className="w-4 h-4" strokeWidth={2.5} />
       <span>Scan Barang</span>
-    </button>
+    </button>}
     <button
       type="button"
       onClick={onTambahManual}
@@ -49,13 +51,13 @@ export default function PanelScan({
       Isi Nama Pengambil dulu
     </p>
   )}
-  {pendingScans > 0 && (
+  {!manualOnly && pendingScans > 0 && (
     <p role="status" className="mt-2 text-xs text-gray-500">
       Membaca {pendingScans} scan barang...
     </p>
   )}
 
-  {scanOpen && (
+  {!manualOnly && scanOpen && (
     <div className="flex gap-2 mt-4">
       <div className="relative flex-1">
         <ScanLine className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
@@ -88,7 +90,7 @@ export default function PanelScan({
       </button>
     </div>
   )}
-  {cameraOn && (
+  {!manualOnly && cameraOn && (
     <div className="mt-4">
       <QrCameraScanner
         onScan={(code) => void tambahKode(code)}
@@ -101,7 +103,7 @@ export default function PanelScan({
       />
     </div>
   )}
-  {scanError && (
+  {!manualOnly && scanError && (
     <p
       role="alert"
       className="fixed bottom-6 right-6 z-[70] max-w-sm p-3 bg-red-600 text-white text-sm rounded-lg shadow-lg"
@@ -111,7 +113,7 @@ export default function PanelScan({
   )}
   {baris.length > 0 && (
     <p className="mt-3 text-sm text-gray-700">
-      Terscan:{" "}
+      {manualOnly ? "Jumlah:" : "Terscan:"}{" "}
       <span className="font-bold">
         {roundQty(baris.reduce((n, b) => n + (Number(b.qty) || 0), 0))}
       </span>{" "}

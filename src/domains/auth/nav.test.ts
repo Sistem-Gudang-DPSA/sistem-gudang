@@ -9,11 +9,61 @@ const withDomain = (u: AuthUser, domainCode: string | null): AuthUser => ({ ...u
 const labels = (u: AuthUser) => visibleNav(u).map((d) => d.key);
 
 describe("visibleNav", () => {
-  it("menyembunyikan divisi Produksi dan Gudang Barang Jadi (#6)", () => {
-    expect(labels(withDomain(user(["report.view"]), "produksi"))).toEqual([]);
+  it("menyembunyikan divisi Gudang Barang Jadi (#6)", () => {
     expect(labels(withDomain(user(SEEDED.kInventory), "gudang-barang-jadi"))).toEqual([]);
-    expect(visibleNav(user([], true)).map((division) => division.key)).not.toContain("produksi");
     expect(visibleNav(user([], true)).map((division) => division.key)).not.toContain("gudang-barang-jadi");
+  });
+
+  it("menampilkan menu Produksi sesuai permission dan domain pengguna", () => {
+    const produksi = withDomain(user(["item.view", "purchase-order.view", "material-request.view"]), "produksi");
+    const paths = ["/dashboard/produksi/master/data-barang", "/dashboard/produksi/transaksi/po-barang"];
+    expect(labels(produksi)).toEqual(["produksi"]);
+    expect(itemsOf(produksi, "produksi")).toEqual(["Data Barang", "PO Barang"]);
+    expect(visibleNav(produksi)[0].groups.map((group) => group.title)).toEqual(["Master", "Transaksi"]);
+    expect(visibleNav(produksi)[0].groups.flatMap((group) => group.items.map((item) => item.href))).toEqual(paths);
+    expect(labels(withDomain(user([]), "produksi"))).toEqual([]);
+    for (const path of paths) {
+      expect(canAccess(produksi, path)).toBe(true);
+      expect(canAccess(withDomain(user([]), "produksi"), path)).toBe(false);
+      for (const domain of ["inventory", "ppic", "purchasing", "keuangan"]) {
+        const otherDivision = withDomain(produksi, domain);
+        expect(labels(otherDivision)).not.toContain("produksi");
+        expect(canAccess(otherDivision, path)).toBe(false);
+      }
+    }
+  });
+
+  it.each(["material-request.view", "material-request.create"])("menyembunyikan Permintaan Barang walaupun pengguna memiliki %s", (permission) => {
+    const produksi = withDomain(user([permission]), "produksi");
+    const path = "/dashboard/produksi/transaksi/permintaan-barang";
+    expect(labels(produksi)).toEqual([]);
+    expect(itemsOf(produksi, "produksi")).toEqual([]);
+    expect(itemsOf(user([], true), "produksi")).not.toContain("Permintaan Barang");
+    expect(canAccess(produksi, path)).toBe(true);
+    expect(canAccess(withDomain(user(["material-request.update"]), "produksi"), path)).toBe(false);
+    expect(canAccess(withDomain(user([permission]), "ppic"), path)).toBe(false);
+    expect(canAccess(withDomain(user([permission]), "inventory"), path)).toBe(false);
+    expect(canAccess(withDomain(user(["item.view", "purchase-order.view"]), "produksi"), path)).toBe(false);
+  });
+
+  it.each([
+    { permissions: ["item.view"], items: ["Data Barang"], itemAccess: true, poAccess: false },
+    { permissions: ["purchase-order.view"], items: ["PO Barang"], itemAccess: false, poAccess: true },
+    { permissions: ["report.view", "purchase-order.create", "purchase-order.update"], items: [], itemAccess: false, poAccess: false },
+  ])("menjaga tiap menu Produksi dengan permission baca: $permissions", ({ permissions, items, itemAccess, poAccess }) => {
+    const produksi = withDomain(user(permissions), "produksi");
+    expect(itemsOf(produksi, "produksi")).toEqual(items);
+    expect(canAccess(produksi, "/dashboard/produksi/master/data-barang")).toBe(itemAccess);
+    expect(canAccess(produksi, "/dashboard/produksi/transaksi/po-barang")).toBe(poAccess);
+    expect(canAccess(produksi, "/dashboard/produksi/transaksi/po-barang/detail-po/54")).toBe(poAccess);
+  });
+
+  it("membatasi rute Produksi pada master barang dan PO tanpa akses laporan lama atau Purchasing", () => {
+    const produksi = withDomain(user(["item.view", "purchase-order.view", "report.view", "purchase-order.update", "item.set-price"]), "produksi");
+    expect(canAccess(produksi, "/dashboard/produksi")).toBe(true);
+    for (const path of ["/dashboard/produksi/laporan/data-barang", "/dashboard/produksi/laporan/realisasi-spk", "/dashboard/produksi/laporan/realisasi-spk/54", "/dashboard/purchasing/transaksi/buat-po-barang", "/dashboard/purchasing/transaksi/buat-po-barang/edit-po/54"]) {
+      expect(canAccess(produksi, path)).toBe(false);
+    }
   });
 
   it("menampilkan menu Keuangan dengan report.view dan menjaga akses divisinya", () => {
@@ -73,7 +123,7 @@ describe("visibleNav", () => {
   });
 
   it("shows every remaining division to a superadmin", () => {
-    expect(labels(user([], true))).toEqual(["superadmin", "gudang", "ppic", "purchasing", "keuangan"]);
+    expect(labels(user([], true))).toEqual(["superadmin", "gudang", "ppic", "purchasing", "keuangan", "produksi"]);
   });
 
   it("keeps the Super Admin division away from non-superadmins, whatever their permissions", () => {
@@ -96,14 +146,14 @@ describe("visibleNav", () => {
     expect(labels(gbj)).toEqual([]);
   });
 
-  it("maps ppic and purchasing users to their own division", () => {
-    expect(labels(user(["material-request.create", "item.view"]))).toEqual(["ppic"]);
-    expect(labels(user(["item.set-price", "supplier.view", "item.view"]))).toEqual(["purchasing"]);
+  it("shows permitted divisions for PPIC and Purchasing users without a domain", () => {
+    expect(labels(user(["material-request.create", "item.view"]))).toEqual(["ppic", "produksi"]);
+    expect(labels(user(["item.set-price", "supplier.view", "item.view"]))).toEqual(["purchasing", "produksi"]);
   });
 
   it("falls back to permissions only when the user has no domainCode", () => {
-    expect(labels(withDomain(user(SEEDED.ppic), null))).toEqual(["ppic", "keuangan"]);
-    expect(labels(withDomain(user(SEEDED.kInventory), null))).toEqual(["gudang", "keuangan"]);
+    expect(labels(withDomain(user(SEEDED.ppic), null))).toEqual(["ppic", "keuangan", "produksi"]);
+    expect(labels(withDomain(user(SEEDED.kInventory), null))).toEqual(["gudang", "keuangan", "produksi"]);
   });
 
   it("puts permintaan pembelian under ppic, and also under gudang", () => {

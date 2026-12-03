@@ -1,5 +1,6 @@
 import { Factory, PackageCheck, ShieldCheck, ShoppingCart, UserCog, Warehouse, Wallet, type LucideIcon } from "lucide-react";
 import type { AuthUser } from "./types";
+import { PERMINTAAN_BARANG_ENABLED } from "@/domains/produksi/features";
 
 export interface NavItem {
   href: string;
@@ -244,15 +245,22 @@ export const NAV_DIVISIONS: NavDivision[] = [
     icon: Factory,
     theme: "blue",
     domains: ["produksi"],
-    anyOf: ["report.view"],
-    hidden: true,
-    groups: [{
-      title: "Laporan",
-      items: [
-        { href: "/dashboard/produksi/laporan/data-barang", label: "Data Barang", anyOf: ["report.view"] },
-        { href: "/dashboard/produksi/laporan/realisasi-spk", label: "Realisasi SPK", anyOf: ["report.view"] },
-      ],
-    }],
+    anyOf: ["item.view", "purchase-order.view", "material-request.view", "material-request.create"],
+    groups: [
+      {
+        title: "Master",
+        items: [
+          { href: "/dashboard/produksi/master/data-barang", label: "Data Barang", anyOf: ["item.view"] },
+        ],
+      },
+      {
+        title: "Transaksi",
+        items: [
+          { href: "/dashboard/produksi/transaksi/po-barang", label: "PO Barang", anyOf: ["purchase-order.view"] },
+          { href: "/dashboard/produksi/transaksi/permintaan-barang", label: "Permintaan Barang", anyOf: ["material-request.view", "material-request.create"], hidden: !PERMINTAAN_BARANG_ENABLED },
+        ],
+      },
+    ],
   },
 ];
 
@@ -297,5 +305,5 @@ export function canAccess(user: AuthUser, pathname: string): boolean {
   const item = division.groups
     .flatMap((g) => g.items)
     .find((i) => path === i.href || path.startsWith(`${i.href}/`));
-  return item ? can(user, item.anyOf) : true;
+  return item ? can(user, item.anyOf) : division.key !== "produksi" || path === "/dashboard/produksi";
 }
