@@ -182,6 +182,7 @@ export const NAV_DIVISIONS: NavDivision[] = [
           { href: "/dashboard/ppic/laporan/rekap-mutasi", label: "Rekap Mutasi Barang", anyOf: ["report.view"], hidden: true },
           { href: "/dashboard/ppic/laporan/rekap-stock", label: "Rekap Stok Opname & Mutasi Stok", anyOf: ["report.view"], hidden: true },
           { href: "/dashboard/ppic/laporan/rekap-pembelian", label: "Rekap Pembelian", anyOf: ["purchase-request.create", "purchase-request.approve"] },
+          { href: "/dashboard/ppic/laporan/PO-barang", label: "Lihat PO Barang", anyOf: ["purchase-order.view"] },
         ],
       },
     ],
@@ -256,8 +257,13 @@ export const NAV_DIVISIONS: NavDivision[] = [
       {
         title: "Transaksi",
         items: [
-          { href: "/dashboard/produksi/transaksi/po-barang", label: "PO Barang", anyOf: ["purchase-order.view"] },
           { href: "/dashboard/produksi/transaksi/permintaan-barang", label: "Permintaan Barang", anyOf: ["material-request.view", "material-request.create"], hidden: !PERMINTAAN_BARANG_ENABLED },
+        ],
+      },
+      {
+        title: "Laporan",
+        items: [
+          { href: "/dashboard/produksi/laporan/PO-barang", label: "Lihat PO Barang", anyOf: ["purchase-order.view"] },
         ],
       },
     ],

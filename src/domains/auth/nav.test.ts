@@ -9,17 +9,19 @@ const withDomain = (u: AuthUser, domainCode: string | null): AuthUser => ({ ...u
 const labels = (u: AuthUser) => visibleNav(u).map((d) => d.key);
 
 describe("visibleNav", () => {
-  it("menyembunyikan divisi Gudang Barang Jadi (#6)", () => {
+  it("menyembunyikan divisi Gudang Barang Jadi (#6) dan menampilkan Produksi", () => {
+    expect(labels(withDomain(user(["item.view"]), "produksi"))).toEqual(["produksi"]);
     expect(labels(withDomain(user(SEEDED.kInventory), "gudang-barang-jadi"))).toEqual([]);
+    expect(visibleNav(user([], true)).map((division) => division.key)).toContain("produksi");
     expect(visibleNav(user([], true)).map((division) => division.key)).not.toContain("gudang-barang-jadi");
   });
 
   it("menampilkan menu Produksi sesuai permission dan domain pengguna", () => {
     const produksi = withDomain(user(["item.view", "purchase-order.view", "material-request.view"]), "produksi");
-    const paths = ["/dashboard/produksi/master/data-barang", "/dashboard/produksi/transaksi/po-barang"];
+    const paths = ["/dashboard/produksi/master/data-barang", "/dashboard/produksi/laporan/PO-barang"];
     expect(labels(produksi)).toEqual(["produksi"]);
-    expect(itemsOf(produksi, "produksi")).toEqual(["Data Barang", "PO Barang"]);
-    expect(visibleNav(produksi)[0].groups.map((group) => group.title)).toEqual(["Master", "Transaksi"]);
+    expect(itemsOf(produksi, "produksi")).toEqual(["Data Barang", "Lihat PO Barang"]);
+    expect(visibleNav(produksi)[0].groups.map((group) => group.title)).toEqual(["Master", "Laporan"]);
     expect(visibleNav(produksi)[0].groups.flatMap((group) => group.items.map((item) => item.href))).toEqual(paths);
     expect(labels(withDomain(user([]), "produksi"))).toEqual([]);
     for (const path of paths) {
@@ -48,14 +50,13 @@ describe("visibleNav", () => {
 
   it.each([
     { permissions: ["item.view"], items: ["Data Barang"], itemAccess: true, poAccess: false },
-    { permissions: ["purchase-order.view"], items: ["PO Barang"], itemAccess: false, poAccess: true },
+    { permissions: ["purchase-order.view"], items: ["Lihat PO Barang"], itemAccess: false, poAccess: true },
     { permissions: ["report.view", "purchase-order.create", "purchase-order.update"], items: [], itemAccess: false, poAccess: false },
   ])("menjaga tiap menu Produksi dengan permission baca: $permissions", ({ permissions, items, itemAccess, poAccess }) => {
     const produksi = withDomain(user(permissions), "produksi");
     expect(itemsOf(produksi, "produksi")).toEqual(items);
     expect(canAccess(produksi, "/dashboard/produksi/master/data-barang")).toBe(itemAccess);
-    expect(canAccess(produksi, "/dashboard/produksi/transaksi/po-barang")).toBe(poAccess);
-    expect(canAccess(produksi, "/dashboard/produksi/transaksi/po-barang/detail-po/54")).toBe(poAccess);
+    expect(canAccess(produksi, "/dashboard/produksi/laporan/PO-barang")).toBe(poAccess);
   });
 
   it("membatasi rute Produksi pada master barang dan PO tanpa akses laporan lama atau Purchasing", () => {
@@ -291,4 +292,17 @@ it('PPIC approvers can review Gudang requests without acquiring creation access 
   expect(itemsOf(approver, 'ppic')).toContain('Permintaan Pembelian');
   expect(canAccess(withDomain(approver, 'purchasing'), path)).toBe(false);
   expect(labels(user(['purchase-request.approve', 'item.set-price']))).not.toContain('ppic');
+});
+
+describe("Lihat PO Barang PPIC", () => {
+  const path = "/dashboard/ppic/laporan/PO-barang";
+  it("hanya dengan purchase-order.view", () => {
+    const base = withDomain(user(["material-request.create"]), "ppic");
+    const allowed = withDomain(user(["material-request.create", "purchase-order.view"]), "ppic");
+    const hrefs = (u: AuthUser) => visibleNav(u).flatMap((d) => d.groups.flatMap((g) => g.items.map((i) => i.href)));
+    expect(hrefs(allowed)).toContain(path);
+    expect(hrefs(base)).not.toContain(path);
+    expect(canAccess(allowed, path)).toBe(true);
+    expect(canAccess(base, path)).toBe(false);
+  });
 });

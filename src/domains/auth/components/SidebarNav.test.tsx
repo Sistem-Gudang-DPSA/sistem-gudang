@@ -70,9 +70,9 @@ describe("production sidebar", () => {
     const links = section.querySelectorAll("a");
     expect(Array.from(links).map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
       ["Data Barang", "/dashboard/produksi/master/data-barang"],
-      ["PO Barang", "/dashboard/produksi/transaksi/po-barang"],
+      ["Lihat PO Barang", "/dashboard/produksi/laporan/PO-barang"],
     ]);
-    expect(Array.from(section.querySelectorAll("summary")).map((summary) => summary.textContent)).toEqual(["Produksi", "Master", "Transaksi"]);
+    expect(Array.from(section.querySelectorAll("summary")).map((summary) => summary.textContent)).toEqual(["Produksi", "Master", "Laporan"]);
     expect(links[0].className).toContain("bg-blue-500");
   });
 
@@ -80,7 +80,7 @@ describe("production sidebar", () => {
     render(<SidebarNav user={{ ...user, isSuperadmin: false, domainCode: "produksi", permissions: [permission] }} pathname="/dashboard/produksi/transaksi/permintaan-barang" />);
     expect(screen.queryByRole("link", { name: "Permintaan Barang", hidden: true })).toBeNull();
     expect(screen.queryByRole("link", { name: "Data Barang" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "PO Barang" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Lihat PO Barang" })).toBeNull();
   });
 
   it("menyembunyikan menu Produksi tanpa permission baca barang atau PO", () => {
@@ -90,6 +90,7 @@ describe("production sidebar", () => {
 
   it("tidak menampilkan divisi yang disembunyikan (#6)", () => {
     render(<SidebarNav user={user} pathname="/dashboard/superadmin" />);
+    expect(screen.getByText("Produksi")).toBeTruthy();
     expect(screen.getByText("Keuangan")).toBeTruthy();
     expect(screen.queryByText("Gudang Barang Jadi")).toBeNull();
   });

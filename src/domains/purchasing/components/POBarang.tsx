@@ -22,7 +22,7 @@ import { printPurchaseOrders } from '@/domains/purchasing/export/print-po';
 import type { PurchaseOrder, PurchaseOrderStatus } from '@/domains/purchasing/types';
 import StatusBadge, { type BadgeTone } from '@/shared/components/StatusBadge';
 
-const STATUS_TONE: Record<PurchaseOrderStatus, BadgeTone> = {
+export const STATUS_TONE: Record<PurchaseOrderStatus, BadgeTone> = {
   DRAFT: 'amber',
   ISSUED: 'blue',
   PARTIALLY_RECEIVED: 'amber',
@@ -30,11 +30,15 @@ const STATUS_TONE: Record<PurchaseOrderStatus, BadgeTone> = {
   CANCELLED: 'red',
 };
 
-export default function POBarang() {
-  return <POBarangScreen />;
-}
+export const PO_STATUS_LABEL: Record<PurchaseOrderStatus, string> = {
+  DRAFT: 'Draf',
+  ISSUED: 'Diterbitkan',
+  PARTIALLY_RECEIVED: 'Diterima Sebagian',
+  RECEIVED: 'Diterima',
+  CANCELLED: 'Dibatalkan',
+};
 
-export function POBarangScreen({ readOnly = false, basePath }: { readOnly?: boolean; basePath?: string }) {
+export default function POBarang() {
   const canView = useCan('purchase-order.view');
   const canUpdate = useCan('purchase-order.update');
   const canReview = useCan('purchase-request.approve');
@@ -93,7 +97,7 @@ export function POBarangScreen({ readOnly = false, basePath }: { readOnly?: bool
 
   const handleExportCSV = () => {
     const rows: unknown[][] = [['No', 'Tanggal', 'Nomor PO', 'Supplier', 'Status']];
-    filteredData.forEach((item, index) => rows.push([(page - 1) * 20 + index + 1, item.tanggalPo.slice(0, 10), item.nomorPo, item.supplierName, item.status]));
+    filteredData.forEach((item, index) => rows.push([(page - 1) * 20 + index + 1, item.tanggalPo.slice(0, 10), item.nomorPo, item.supplierName, PO_STATUS_LABEL[item.status] ?? item.status]));
     downloadCsv(`PO_Barang_halaman-${page}.csv`, rows);
   };
 
@@ -102,7 +106,7 @@ export function POBarangScreen({ readOnly = false, basePath }: { readOnly?: bool
       {/* Header */}
       <div className="mb-8">
         <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-gray-900 mb-1 uppercase">PO BARANG</h1>
-        <p className="text-gray-500 text-sm">{readOnly ? 'Lihat pemesanan pembelian barang.' : 'Kelola pemesanan pembelian barang.'}</p>
+        <p className="text-gray-500 text-sm">Kelola pemesanan pembelian barang.</p>
       </div>
 
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
@@ -211,15 +215,15 @@ export function POBarangScreen({ readOnly = false, basePath }: { readOnly?: bool
                   <td className="px-6 py-4">{item.supplierName}</td>
 
                   <td className="px-6 py-4">
-                    <StatusBadge tone={STATUS_TONE[item.status] ?? 'gray'}>{item.status}</StatusBadge>
+                    <StatusBadge tone={STATUS_TONE[item.status] ?? 'gray'}>{PO_STATUS_LABEL[item.status] ?? item.status}</StatusBadge>
                   </td>
 
                   <td className="px-6 py-4">
                     <div className="flex items-center justify-center">
                       <RowActions label={`Aksi PO ${item.nomorPo}`} items={[
-                        { key: 'detail', label: 'Lihat Detail PO', href: basePath ? `${basePath}/detail-po/${item.id}` : detailPoPath(item.id), icon: <ActionIcon action="detail" />, hidden: !canView },
-                        { key: 'edit', label: `Edit ${item.nomorPo}`, href: editPoPath(item.id), icon: <ActionIcon action="edit" />, hidden: !(!readOnly && canUpdate && item.status === 'DRAFT') },
-                        { key: 'request', label: 'Lihat Permintaan', href: lihatPermintaanPoPath(item.approvalRequestId ?? 0), icon: <ActionIcon action="detail" />, hidden: !(!readOnly && canReview && item.approvalRequestId !== null) },
+                        { key: 'detail', label: 'Lihat Detail PO', href: detailPoPath(item.id), icon: <ActionIcon action="detail" />, hidden: !canView },
+                        { key: 'edit', label: `Edit ${item.nomorPo}`, href: editPoPath(item.id), icon: <ActionIcon action="edit" />, hidden: !(canUpdate && item.status === 'DRAFT') },
+                        { key: 'request', label: 'Lihat Permintaan', href: lihatPermintaanPoPath(item.approvalRequestId ?? 0), icon: <ActionIcon action="detail" />, hidden: !(canReview && item.approvalRequestId !== null) },
                       ]} />
                     </div>
                   </td>

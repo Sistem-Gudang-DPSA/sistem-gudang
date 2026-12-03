@@ -93,13 +93,6 @@ berupa kode, nama, pajak vendor, satuan, dan kategori.
   `/dashboard/purchasing/transaksi/buat-po-barang/permintaan-pembelian/{id}`;
   panah kembali menuju daftar PO Barang. Detail permintaan dari Rekap
   Pembelian tetap memakai URL lama dan kembali ke Rekap Pembelian.
-- Produksi menyediakan daftar PO di `/dashboard/produksi/transaksi/po-barang`
-  dan detail di `/dashboard/produksi/transaksi/po-barang/detail-po/{id}`.
-  Keduanya membutuhkan `purchase-order.view`, membaca `GET /api/v1/purchase-orders`
-  dan `GET /api/v1/purchase-orders/{id}`, serta memakai komponen Purchasing
-  dalam mode hanya lihat. Link detail dan kembali tetap di Produksi; aksi edit
-  dan link permintaan Purchasing tidak tersedia meskipun akun memiliki izin
-  tambahan. Pencarian, filter, ekspor, dan cetak memakai alur yang sama.
 - Cetak massal: kolom centang berada di depan tabel; centang PO (per baris
   atau semua di halaman), tombol **Print** mengambil detail tiap PO lewat
   `GET /purchase-orders/{id}` lalu membuka satu dialog cetak. Pilihan bertahan lintas halaman, pencarian, filter tanggal,
@@ -226,3 +219,27 @@ tautan detail PO dan tombol **Submit PO** yang memanggil
 `POST /api/v1/purchase-orders/{id}/submit`. **Batal** kembali ke daftar PO
 Purchasing. PO yang sudah disubmit atau dibatalkan tidak menyediakan tombol
 atau form edit.
+
+## Lihat PO Barang (Produksi)
+
+Route `/dashboard/produksi/laporan/PO-barang`, hanya lihat. Satu baris per barang PO: tanggal, nomor PO,
+No SPK, kode, nama, satuan, qty PO, diterima gudang, sisa, supplier, dan status PO. Butuh `purchase-order.view`.
+Data dari `GET /api/v1/purchase-orders` lalu `GET /api/v1/purchase-orders/:id` per PO (maksimal 4 sekaligus).
+Pencarian, filter tanggal, urutan, dan paginasi (20) berlaku per PO. Export CSV mencakup halaman yang tampil.
+Menu: Produksi > Laporan > Lihat PO Barang. Data Barang Produksi ada di `/dashboard/produksi/master/data-barang`.
+
+## Filter Permintaan Pembelian (Purchasing) dan status PO
+
+Daftar Permintaan Pembelian Purchasing punya filter tanggal, status, dan kedatangan. Tanggal dikirim ke
+`GET /api/v1/approvals` (`startDate`, `endDate`). Status (sesuai label kolom) dan kedatangan disaring di
+frontend setelah semua halaman permintaan (dan PO untuk kedatangan) dimuat.
+
+Status PO di halaman PO Barang Purchasing dan Produksi (tabel dan CSV): Draf, Diterbitkan,
+Diterima Sebagian, Diterima, Dibatalkan.
+
+Halaman Lihat PO Barang yang sama (hanya lihat, `purchase-order.view`) ada di PPIC:
+`/dashboard/ppic/laporan/PO-barang`. Data Barang Produksi tidak menampilkan harga, di tabel maupun CSV.
+
+Aksi detail (modal, tanpa harga):
+- Lihat PO Barang (Produksi dan PPIC): info PO, barang, progres, dan riwayat penerimaan (`receipts` pada baris PO).
+- Data Barang Produksi (`item.view`): info barang dan riwayat mutasi dari `GET /api/v1/items/:id/stock-card`.

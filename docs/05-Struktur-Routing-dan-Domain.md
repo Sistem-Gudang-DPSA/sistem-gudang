@@ -174,14 +174,12 @@ Divisi **Produksi** tampil untuk pengguna domain `produksi` dengan permission
 `item.view` atau `purchase-order.view`, serta superadmin. Menu yang tersedia:
 
 - **Master → Data Barang** (`/dashboard/produksi/master/data-barang`),
-  membutuhkan `item.view` dan hanya menampilkan data, pencarian, filter, serta
-  ekspor. Tidak ada aksi tambah, edit, hapus, pengaturan supplier, atau unggah foto.
-- **Transaksi → PO Barang** (`/dashboard/produksi/transaksi/po-barang`),
-  membutuhkan `purchase-order.view`. Daftar dan detail memakai komponen
-  Purchasing dalam mode hanya lihat; pencarian, filter, ekspor, dan cetak
-  tetap tersedia. Link detail dan kembali tetap berada di divisi Produksi.
-  Aksi edit, pembuatan PO, dan link permintaan Purchasing tidak ditampilkan,
-  termasuk saat superadmin membuka layar Produksi.
+  membutuhkan `item.view`. Menampilkan data tanpa harga, pencarian, filter,
+  ekspor, cetak label, dan tombol **Detail** per barang. Tidak ada aksi tambah,
+  edit, hapus, pengaturan supplier, atau unggah foto.
+- **Laporan → Lihat PO Barang** (`/dashboard/produksi/laporan/PO-barang`),
+  membutuhkan `purchase-order.view`. Hanya lihat: satu baris per barang PO
+  dengan detail penerimaan, pencarian, filter tanggal, dan ekspor.
 - **Permintaan Barang** sementara disembunyikan dari menu Produksi, termasuk
   untuk superadmin, melalui `PERMINTAAN_BARANG_ENABLED = false` di
   `src/domains/produksi/features.ts`. URL
@@ -191,7 +189,7 @@ Divisi **Produksi** tampil untuk pengguna domain `produksi` dengan permission
   Pengaktifan kembali memakai penanda yang sama; checkbox dan Print pada daftar
   memiliki penanda terpisah `PERMINTAAN_BARANG_PRINT_ENABLED`.
 
-Halaman awal Produksi membuka Data Barang jika diizinkan, atau PO Barang jika
+Halaman awal Produksi membuka Data Barang jika diizinkan, atau Lihat PO Barang jika
 pengguna hanya memiliki izin baca PO. Halaman awal tidak mengarahkan pengguna
 ke Permintaan Barang selama fitur disembunyikan. Laporan Realisasi SPK tidak
 tersedia dalam menu atau akses pengguna Produksi. Akses tetap dijaga sesuai
