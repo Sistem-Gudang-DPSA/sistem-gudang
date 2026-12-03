@@ -9,10 +9,10 @@ const withDomain = (u: AuthUser, domainCode: string | null): AuthUser => ({ ...u
 const labels = (u: AuthUser) => visibleNav(u).map((d) => d.key);
 
 describe("visibleNav", () => {
-  it("menyembunyikan divisi Produksi dan Gudang Barang Jadi (#6)", () => {
-    expect(labels(withDomain(user(["report.view"]), "produksi"))).toEqual([]);
+  it("menyembunyikan divisi Gudang Barang Jadi (#6) dan menampilkan Produksi", () => {
+    expect(labels(withDomain(user(["report.view"]), "produksi"))).toEqual(["produksi"]);
     expect(labels(withDomain(user(SEEDED.kInventory), "gudang-barang-jadi"))).toEqual([]);
-    expect(visibleNav(user([], true)).map((division) => division.key)).not.toContain("produksi");
+    expect(visibleNav(user([], true)).map((division) => division.key)).toContain("produksi");
     expect(visibleNav(user([], true)).map((division) => division.key)).not.toContain("gudang-barang-jadi");
   });
 
@@ -73,7 +73,7 @@ describe("visibleNav", () => {
   });
 
   it("shows every remaining division to a superadmin", () => {
-    expect(labels(user([], true))).toEqual(["superadmin", "gudang", "ppic", "purchasing", "keuangan"]);
+    expect(labels(user([], true))).toEqual(["superadmin", "gudang", "ppic", "purchasing", "keuangan", "produksi"]);
   });
 
   it("keeps the Super Admin division away from non-superadmins, whatever their permissions", () => {
@@ -102,8 +102,8 @@ describe("visibleNav", () => {
   });
 
   it("falls back to permissions only when the user has no domainCode", () => {
-    expect(labels(withDomain(user(SEEDED.ppic), null))).toEqual(["ppic", "keuangan"]);
-    expect(labels(withDomain(user(SEEDED.kInventory), null))).toEqual(["gudang", "keuangan"]);
+    expect(labels(withDomain(user(SEEDED.ppic), null))).toEqual(["ppic", "keuangan", "produksi"]);
+    expect(labels(withDomain(user(SEEDED.kInventory), null))).toEqual(["gudang", "keuangan", "produksi"]);
   });
 
   it("puts permintaan pembelian under ppic, and also under gudang", () => {

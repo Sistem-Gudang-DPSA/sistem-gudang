@@ -8,7 +8,7 @@ import Ppic from '@/app/dashboard/ppic/master/data-barang/page';
 import Purchasing from '@/app/dashboard/purchasing/master/data-barang/page';
 import Superadmin from '@/app/dashboard/superadmin/master/data-barang/page';
 import Keuangan from '@/app/dashboard/keuangan/laporan/data-barang/page';
-import Produksi from '@/app/dashboard/produksi/laporan/data-barang/page';
+import Produksi from '@/app/dashboard/produksi/master/data-barang/page';
 
 const route = vi.hoisted(() => ({ pathname: '' }));
 vi.mock('next/navigation', () => ({
@@ -37,7 +37,7 @@ describe.each([
   ['Purchasing', '/dashboard/purchasing/master/data-barang', Purchasing],
   ['Superadmin', '/dashboard/superadmin/master/data-barang', Superadmin],
   ['Keuangan', '/dashboard/keuangan/laporan/data-barang', Keuangan],
-  ['Produksi', '/dashboard/produksi/laporan/data-barang', Produksi],
+  ['Produksi', '/dashboard/produksi/master/data-barang', Produksi],
 ] as const)('kolom Data Barang %s', (_division, pathname, Page) => {
   it('menghapus header dan sel supplier, mempertahankan kontrol filter, dan menyelaraskan sel loading', async () => {
     route.pathname = pathname;

@@ -22,7 +22,7 @@ import { printPurchaseOrders } from '@/domains/purchasing/export/print-po';
 import type { PurchaseOrder, PurchaseOrderStatus } from '@/domains/purchasing/types';
 import StatusBadge, { type BadgeTone } from '@/shared/components/StatusBadge';
 
-const STATUS_TONE: Record<PurchaseOrderStatus, BadgeTone> = {
+export const STATUS_TONE: Record<PurchaseOrderStatus, BadgeTone> = {
   DRAFT: 'amber',
   ISSUED: 'blue',
   PARTIALLY_RECEIVED: 'amber',
