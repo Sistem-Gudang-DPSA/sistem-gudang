@@ -227,3 +227,19 @@ No SPK, kode, nama, satuan, qty PO, diterima gudang, sisa, supplier, dan status 
 Data dari `GET /api/v1/purchase-orders` lalu `GET /api/v1/purchase-orders/:id` per PO (maksimal 4 sekaligus).
 Pencarian, filter tanggal, urutan, dan paginasi (20) berlaku per PO. Export CSV mencakup halaman yang tampil.
 Menu: Produksi > Laporan > Lihat PO Barang. Data Barang Produksi ada di `/dashboard/produksi/master/data-barang`.
+
+## Filter Permintaan Pembelian (Purchasing) dan status PO
+
+Daftar Permintaan Pembelian Purchasing punya filter tanggal, status, dan kedatangan. Tanggal dikirim ke
+`GET /api/v1/approvals` (`startDate`, `endDate`). Status (sesuai label kolom) dan kedatangan disaring di
+frontend setelah semua halaman permintaan (dan PO untuk kedatangan) dimuat.
+
+Status PO di halaman PO Barang Purchasing dan Produksi (tabel dan CSV): Draf, Diterbitkan,
+Diterima Sebagian, Diterima, Dibatalkan.
+
+Halaman Lihat PO Barang yang sama (hanya lihat, `purchase-order.view`) ada di PPIC:
+`/dashboard/ppic/laporan/PO-barang`. Data Barang Produksi tidak menampilkan harga, di tabel maupun CSV.
+
+Aksi detail (modal, tanpa harga):
+- Lihat PO Barang (Produksi dan PPIC): info PO, barang, progres, dan riwayat penerimaan (`receipts` pada baris PO).
+- Data Barang Produksi (`item.view`): info barang dan riwayat mutasi dari `GET /api/v1/items/:id/stock-card`.

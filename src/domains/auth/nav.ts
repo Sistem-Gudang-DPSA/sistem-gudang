@@ -181,6 +181,7 @@ export const NAV_DIVISIONS: NavDivision[] = [
           { href: "/dashboard/ppic/laporan/rekap-mutasi", label: "Rekap Mutasi Barang", anyOf: ["report.view"], hidden: true },
           { href: "/dashboard/ppic/laporan/rekap-stock", label: "Rekap Stok Opname & Mutasi Stok", anyOf: ["report.view"], hidden: true },
           { href: "/dashboard/ppic/laporan/rekap-pembelian", label: "Rekap Pembelian", anyOf: ["purchase-request.create", "purchase-request.approve"] },
+          { href: "/dashboard/ppic/laporan/PO-barang", label: "Lihat PO Barang", anyOf: ["purchase-order.view"] },
         ],
       },
     ],

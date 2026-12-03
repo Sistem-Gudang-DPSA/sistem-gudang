@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 import { downloadCsv } from '@/shared/lib/csv';
 import { ExportExcellButton } from '@/shared/components/Tombol';
 import TableFooter from '@/shared/components/TableFooter';
@@ -11,7 +11,11 @@ import { useDataBarang } from '@/domains/inventory/components/data-barang/useDat
 import DataBarangTable, { type BarangColumn, HargaCell, KategoriBadge, StokCell } from '@/domains/inventory/components/data-barang/DataBarangTable';
 import DataBarangToolbar, { FilterToggle } from '@/domains/inventory/components/data-barang/DataBarangToolbar';
 
-export default function DataBarangGudang() {
+export default function DataBarangKeuangan() {
+  return <DataBarangReport />;
+}
+
+export function DataBarangReport({ showPrice = true, rowActions }: { showPrice?: boolean; rowActions?: ComponentProps<typeof DataBarangTable>['rowActions'] }) {
   const d = useDataBarang();
   const { dataBarang, total, selected, clearSelection, supplierName, locationCode } = d;
   const [printError, setPrintError] = useState("");
@@ -24,9 +28,10 @@ export default function DataBarangGudang() {
   const handleExportExcel = () => {
     setPrintError("");
     try {
-      const rows: unknown[][] = [['No', 'Kode Barang', 'Nama Barang', 'Supplier', 'Jumlah Stok', 'Satuan', 'Kategori', 'Harga', 'Lokasi']];
-      dataBarang.forEach((item, index) => rows.push([index + 1, item.code ?? '-', item.name, supplierName(item.supplierId), item.stock, item.unit, item.category, item.price, locationCode(item.locationId)]));
-      downloadCsv('Data_Barang_Keuangan.csv', rows);
+      const price = (value: unknown) => (showPrice ? [value] : []);
+      const rows: unknown[][] = [['No', 'Kode Barang', 'Nama Barang', 'Supplier', 'Jumlah Stok', 'Satuan', 'Kategori', ...price('Harga'), 'Lokasi']];
+      dataBarang.forEach((item, index) => rows.push([index + 1, item.code ?? '-', item.name, supplierName(item.supplierId), item.stock, item.unit, item.category, ...price(item.price), locationCode(item.locationId)]));
+      downloadCsv(showPrice ? 'Data_Barang_Keuangan.csv' : 'Data_Barang.csv', rows);
     } catch (err) {
       setPrintError(err instanceof Error ? err.message : "Gagal export data barang.");
     }
@@ -38,7 +43,7 @@ export default function DataBarangGudang() {
     { label: 'Stok', sortKey: 'stock', cell: (item) => <StokCell stock={item.stock} /> },
     { label: 'Satuan', tdClassName: 'px-6 py-4 text-gray-600', cell: (item) => item.unit },
     { label: 'Kategori', sortKey: 'category', cell: (item) => <KategoriBadge category={item.category} /> },
-    { label: 'Harga Terbaru', sortKey: 'price', align: 'right', tdClassName: 'px-6 py-4 text-gray-700', cell: (item) => <HargaCell price={item.price} updatedAt={item.priceUpdatedAt} currency /> },
+    ...(showPrice ? [{ label: 'Harga Terbaru', sortKey: 'price', align: 'right', tdClassName: 'px-6 py-4 text-gray-700', cell: (item) => <HargaCell price={item.price} updatedAt={item.priceUpdatedAt} currency /> } satisfies BarangColumn] : []),
     { label: 'Lokasi', sortKey: 'locationCode', cell: (item) => (
       <span className="inline-flex items-center gap-1 text-gray-600 font-medium">
         <div className="w-1.5 h-1.5 rounded-full bg-[#FF8A00]"></div>
@@ -94,6 +99,7 @@ export default function DataBarangGudang() {
           rows={dataBarang}
           loading={d.loading}
           columns={columns}
+          rowActions={rowActions}
           sort={d.sort}
           onSort={d.toggle}
           photo={{ canUpload: false }}

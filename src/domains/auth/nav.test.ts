@@ -242,3 +242,16 @@ it('PPIC approvers can review Gudang requests without acquiring creation access 
   expect(canAccess(withDomain(approver, 'purchasing'), path)).toBe(false);
   expect(labels(user(['purchase-request.approve', 'item.set-price']))).not.toContain('ppic');
 });
+
+describe("Lihat PO Barang PPIC", () => {
+  const path = "/dashboard/ppic/laporan/PO-barang";
+  it("hanya dengan purchase-order.view", () => {
+    const base = withDomain(user(["material-request.create"]), "ppic");
+    const allowed = withDomain(user(["material-request.create", "purchase-order.view"]), "ppic");
+    const hrefs = (u: AuthUser) => visibleNav(u).flatMap((d) => d.groups.flatMap((g) => g.items.map((i) => i.href)));
+    expect(hrefs(allowed)).toContain(path);
+    expect(hrefs(base)).not.toContain(path);
+    expect(canAccess(allowed, path)).toBe(true);
+    expect(canAccess(base, path)).toBe(false);
+  });
+});

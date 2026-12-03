@@ -30,6 +30,14 @@ export const STATUS_TONE: Record<PurchaseOrderStatus, BadgeTone> = {
   CANCELLED: 'red',
 };
 
+export const PO_STATUS_LABEL: Record<PurchaseOrderStatus, string> = {
+  DRAFT: 'Draf',
+  ISSUED: 'Diterbitkan',
+  PARTIALLY_RECEIVED: 'Diterima Sebagian',
+  RECEIVED: 'Diterima',
+  CANCELLED: 'Dibatalkan',
+};
+
 export default function POBarang() {
   const canView = useCan('purchase-order.view');
   const canUpdate = useCan('purchase-order.update');
@@ -89,7 +97,7 @@ export default function POBarang() {
 
   const handleExportCSV = () => {
     const rows: unknown[][] = [['No', 'Tanggal', 'Nomor PO', 'Supplier', 'Status']];
-    filteredData.forEach((item, index) => rows.push([(page - 1) * 20 + index + 1, item.tanggalPo.slice(0, 10), item.nomorPo, item.supplierName, item.status]));
+    filteredData.forEach((item, index) => rows.push([(page - 1) * 20 + index + 1, item.tanggalPo.slice(0, 10), item.nomorPo, item.supplierName, PO_STATUS_LABEL[item.status] ?? item.status]));
     downloadCsv(`PO_Barang_halaman-${page}.csv`, rows);
   };
 
@@ -207,7 +215,7 @@ export default function POBarang() {
                   <td className="px-6 py-4">{item.supplierName}</td>
 
                   <td className="px-6 py-4">
-                    <StatusBadge tone={STATUS_TONE[item.status] ?? 'gray'}>{item.status}</StatusBadge>
+                    <StatusBadge tone={STATUS_TONE[item.status] ?? 'gray'}>{PO_STATUS_LABEL[item.status] ?? item.status}</StatusBadge>
                   </td>
 
                   <td className="px-6 py-4">
