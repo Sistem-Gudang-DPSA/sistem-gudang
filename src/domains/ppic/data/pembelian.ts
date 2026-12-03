@@ -38,8 +38,14 @@ export const STATUS_LABEL: Record<ApprovalStatus, StatusPermintaan> = {
   cancelled: 'Dibatalkan',
 };
 
-export const statusPersetujuanPermintaan = (request: Pick<ApprovalRequest, 'status' | 'currentStepOrder'>): StatusPermintaan =>
-  request.status === 'pending' && request.currentStepOrder === 2 ? 'Menunggu PPIC'
+export const isPemohonPpic = (bagian?: string) => bagian?.trim().toUpperCase() === 'PPIC';
+
+export const statusTampilanPermintaan = (status: ApprovalStatus, bagian?: string): ApprovalStatus =>
+  status === 'pending' && isPemohonPpic(bagian) ? 'approved' : status;
+
+export const statusPersetujuanPermintaan = (request: Pick<ApprovalRequest, 'status' | 'currentStepOrder' | 'payload'>): StatusPermintaan =>
+  statusTampilanPermintaan(request.status, request.payload?.bagian) === 'approved' ? 'Disetujui'
+    : request.status === 'pending' && request.currentStepOrder === 2 ? 'Menunggu PPIC'
     : request.status === 'pending' && request.currentStepOrder === 3 ? 'Menunggu Purchasing'
       : STATUS_LABEL[request.status];
 
@@ -53,9 +59,10 @@ const toPermintaan = (req: ApprovalRequest): PermintaanPembelian => {
     status: statusPersetujuanPermintaan(req),
     currentStepOrder: req.currentStepOrder,
     statusApi: req.status,
-    bagian: p?.bagian ?? '-',
-    nama: p?.namaPemohon ?? '-',
-    jabatan: p?.jabatan ?? '-',
+    // The payload is what the printed form showed. The snapshot covers rows stored before the payload had it.
+    bagian: p?.bagian ?? req.requester?.department ?? '-',
+    nama: p?.namaPemohon ?? req.requester?.name ?? '-',
+    jabatan: p?.jabatan ?? req.requester?.position ?? '-',
     barang,
     periode: p?.periode,
     requestedBy: req.requestedBy,
@@ -65,14 +72,19 @@ const toPermintaan = (req: ApprovalRequest): PermintaanPembelian => {
   };
 };
 
-export const fetchPermintaanList = async ({ page = 1, search = '', sortBy, sortDir }: { page?: number; search?: string; sortBy?: string; sortDir?: 'asc' | 'desc' } = {}) => {
-  const res = await listApprovals({ page, pageSize: 20, type: 'purchase-request', search: search.trim() || undefined, sortBy, sortDir });
+export const fetchPermintaanList = async ({ page = 1, pageSize = 20, search = '', sortBy, sortDir, startDate, endDate }: { page?: number; pageSize?: number; search?: string; sortBy?: string; sortDir?: 'asc' | 'desc'; startDate?: string; endDate?: string } = {}) => {
+  const res = await listApprovals({ page, pageSize, type: 'purchase-request', search: search.trim() || undefined, sortBy, sortDir, startDate, endDate });
   return { rows: res.rows.map(toPermintaan), total: res.total };
 };
 
 export const fetchPermintaan = async (id: string): Promise<PermintaanPembelian> => {
   const { request, actions } = await getApprovalDetail(id);
-  return { ...toPermintaan(request), riwayat: actions };
+  const riwayat = actions.map((action) => action.action === 'approved' && /^Auto-approved:\s*requester's own domain\.?$/i.test(action.note?.trim() ?? '')
+    ? action.stepOrder === 2 || isPemohonPpic(request.payload?.bagian)
+      ? { ...action, note: 'Permintaan dibuat dan disetujui otomatis oleh PPIC.' }
+      : { ...action, action: 'submitted', note: 'Pengajuan permintaan oleh pemohon.' }
+    : action);
+  return { ...toPermintaan(request), riwayat };
 };
 
 export const permintaan_pembelian_path = '/dashboard/ppic/transaksi/permintaan-pembelian';
@@ -80,6 +92,7 @@ export const permintaan_pembelian_path = '/dashboard/ppic/transaksi/permintaan-p
 export const revisiPath = (id: number | string) => `${permintaan_pembelian_path}/${id}/revisi`;
 
 export const AKSI_LABEL: Record<string, string> = {
+  submitted: 'Diajukan',
   approved: 'Disetujui',
   rejected: 'Ditolak',
   revision_requested: 'Minta Revisi',

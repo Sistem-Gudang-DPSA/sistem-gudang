@@ -181,6 +181,7 @@ export const NAV_DIVISIONS: NavDivision[] = [
           { href: "/dashboard/ppic/laporan/rekap-mutasi", label: "Rekap Mutasi Barang", anyOf: ["report.view"], hidden: true },
           { href: "/dashboard/ppic/laporan/rekap-stock", label: "Rekap Stok Opname & Mutasi Stok", anyOf: ["report.view"], hidden: true },
           { href: "/dashboard/ppic/laporan/rekap-pembelian", label: "Rekap Pembelian", anyOf: ["purchase-request.create", "purchase-request.approve"] },
+          { href: "/dashboard/ppic/laporan/PO-barang", label: "Lihat PO Barang", anyOf: ["purchase-order.view"] },
         ],
       },
     ],
@@ -244,15 +245,21 @@ export const NAV_DIVISIONS: NavDivision[] = [
     icon: Factory,
     theme: "blue",
     domains: ["produksi"],
-    anyOf: ["report.view"],
-    hidden: true,
-    groups: [{
+    anyOf: ["report.view", "purchase-order.view"],
+    groups: [
+      {
+      title: "Master",
+      items: [
+        { href: "/dashboard/produksi/master/data-barang", label: "Data Barang", anyOf: ["report.view"] },
+      ],
+    },
+    {
       title: "Laporan",
       items: [
-        { href: "/dashboard/produksi/laporan/data-barang", label: "Data Barang", anyOf: ["report.view"] },
-        { href: "/dashboard/produksi/laporan/realisasi-spk", label: "Realisasi SPK", anyOf: ["report.view"] },
+        { href: "/dashboard/produksi/laporan/PO-barang", label: "Lihat PO Barang", anyOf: ["purchase-order.view"] },
       ],
-    }],
+    },
+  ],
   },
 ];
 

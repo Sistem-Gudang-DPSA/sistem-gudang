@@ -76,7 +76,7 @@ describe('purchasing POBarang', () => {
     expect(calls[0][1]).toBe('PO_Barang_halaman-1.csv');
     const [head, row] = (await (calls[0][0] as Blob).text()).split('\r\n');
     expect(head).toBe('"No","Tanggal","Nomor PO","Supplier","Status"');
-    expect(row).toBe('"1","2026-05-01","PO-1","Supplier ""besar"", Jakarta","ISSUED"');
+    expect(row).toBe('"1","2026-05-01","PO-1","Supplier ""besar"", Jakarta","Diterbitkan"');
   });
 });
 

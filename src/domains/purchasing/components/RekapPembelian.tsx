@@ -2,11 +2,14 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { Search } from 'lucide-react';
+import { Filter, Search } from 'lucide-react';
+import DateFilter from '@/shared/components/DateFilter';
+import { toDateRange } from '@/domains/inventory/date';
 import Pagination from '@/shared/components/Pagination';
 import { useApiData } from '@/shared/lib/use-api-data';
+import { usePage } from '@/shared/lib/use-page';
 import { formatTanggal } from '@/domains/ppic/data/dokubah';
-import { fetchPermintaanList } from '@/domains/ppic/data/pembelian';
+import { fetchPermintaanList, type StatusPermintaan } from '@/domains/ppic/data/pembelian';
 import { lihatPermintaanPath } from '@/domains/purchasing/data/pembelian';
 import { listPurchaseOrders } from '@/domains/purchasing/api';
 import type { PurchaseOrder } from '@/domains/purchasing/types';
@@ -24,8 +27,13 @@ const STATUS_TONE: Record<ApprovalStatus, BadgeTone> = {
 };
 
 export default function RekapPembelian() {
-  return <RekapPembelianReport showKedatangan />;
+  return <RekapPembelianReport showKedatangan splitRequestColumns showFilters />;
 }
+
+// Label seperti yang tampil di kolom Status.
+const STATUS_OPTIONS: StatusPermintaan[] = ['Belum Disetujui', 'Menunggu PPIC', 'Menunggu Purchasing', 'Disetujui', 'Perlu Revisi', 'Ditolak', 'Dibatalkan'];
+const KEDATANGAN_OPTIONS = ['Belum dipesan', 'Belum datang semua', 'Sudah datang semua'];
+const selectClass = 'px-3 py-2 border border-gray-200 rounded-lg text-sm text-gray-700 bg-white';
 
 // Kedatangan dihitung dari status PO: semua PO aktif harus RECEIVED.
 function kedatangan(pos: PurchaseOrder[] | undefined) {
@@ -40,22 +48,47 @@ function kedatangan(pos: PurchaseOrder[] | undefined) {
 export function RekapPembelianReport({
   lihatPath = lihatPermintaanPath,
   showKedatangan = false,
+  splitRequestColumns = false,
+  showFilters = false,
 }: {
   lihatPath?: (id: number | string) => string;
   showKedatangan?: boolean;
+  splitRequestColumns?: boolean;
+  showFilters?: boolean;
 }) {
   const [searchQuery, setSearchQuery] = useState('');
-  const filterKey = searchQuery.trim();
-  const [pageState, setPageState] = useState({ key: filterKey, page: 1 });
-  const page = pageState.key === filterKey ? pageState.page : 1;
-  const setPage = (next: number) => setPageState({ key: filterKey, page: next });
+  const [showFilter, setShowFilter] = useState(false);
+  const [day, setDay] = useState('');
+  const [month, setMonth] = useState('');
+  const [year, setYear] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
+  const [arrivalFilter, setArrivalFilter] = useState('');
+  const range = toDateRange(day, month, year);
+  const activeCount = [day, month, year, statusFilter, arrivalFilter].filter(Boolean).length;
+  const search = searchQuery.trim();
+  const filterKey = JSON.stringify([search, range, statusFilter, arrivalFilter]);
+  const [page, setPage] = usePage(filterKey);
+  // API tidak bisa menyaring kedatangan, dan status mentahnya beda dengan label tampilan,
+  // jadi kedua filter itu memuat semua permintaan lalu disaring di sini.
+  // shortcut: semua halaman dimuat; pindahkan ke query API bila datanya sudah ribuan.
+  const localFilter = Boolean(statusFilter || arrivalFilter);
   const { data: result, loading, error } = useApiData(
-    () => fetchPermintaanList({ page, search: filterKey }),
-    `${filterKey}|${page}`,
+    async () => {
+      if (!localFilter) return fetchPermintaanList({ page, search, ...range });
+      let rows = await fetchAllPages((p, pageSize) => fetchPermintaanList({ page: p, pageSize, search, ...range }));
+      if (statusFilter) rows = rows.filter((item) => item.status === statusFilter);
+      if (arrivalFilter) {
+        const pos = await fetchAllPages((p, pageSize) => listPurchaseOrders({ page: p, pageSize }));
+        rows = rows.filter((item) => kedatangan(pos.filter((po) => po.approvalRequestId === item.id)).label === arrivalFilter);
+      }
+      return { rows, total: rows.length };
+    },
+    `${filterKey}|${localFilter ? 'all' : page}`,
     'Gagal memuat rekap pembelian.',
   );
-  const filteredData = result?.rows ?? [];
   const total = result?.total ?? 0;
+  const filteredData = (localFilter ? result?.rows.slice((page - 1) * 20, page * 20) : result?.rows) ?? [];
+  const columnCount = 5 + Number(showKedatangan) + Number(splitRequestColumns);
 
   const idKey = filteredData.map((item) => item.id).join(',');
   const { data: kedatanganMap } = useApiData(
@@ -94,22 +127,59 @@ export function RekapPembelianReport({
           <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-800 pointer-events-none" />
         </div>
 
+        {showFilters && (
+          <div className="mb-4">
+            <button
+              type="button"
+              onClick={() => setShowFilter((v) => !v)}
+              aria-expanded={showFilter}
+              className={`flex items-center gap-2 px-3 py-2 border rounded-lg text-sm font-medium ${showFilter || activeCount > 0 ? 'bg-orange-50 border-orange-300 text-orange-700' : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'}`}
+            >
+              <Filter className="w-4 h-4" />
+              <span>Filter{activeCount > 0 ? ` (${activeCount})` : ''}</span>
+            </button>
+            {showFilter && <>
+              <DateFilter
+                day={day}
+                month={month}
+                year={year}
+                onDayChange={setDay}
+                onMonthChange={setMonth}
+                onYearChange={setYear}
+                onReset={() => { setDay(''); setMonth(''); setYear(''); setStatusFilter(''); setArrivalFilter(''); }}
+              />
+              <div className="mt-3 flex flex-wrap gap-3">
+                <select aria-label="Filter status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={selectClass}>
+                  <option value="">Semua status</option>
+                  {STATUS_OPTIONS.map((o) => <option key={o} value={o}>{o}</option>)}
+                </select>
+                <select aria-label="Filter kedatangan" value={arrivalFilter} onChange={(e) => setArrivalFilter(e.target.value)} className={selectClass}>
+                  <option value="">Semua kedatangan</option>
+                  {KEDATANGAN_OPTIONS.map((o) => <option key={o} value={o}>{o}</option>)}
+                </select>
+              </div>
+            </>}
+          </div>
+        )}
+
         {/* Tabel */}
         <div className="overflow-x-auto">
-          <table className={`w-full ${showKedatangan ? 'min-w-[60rem]' : 'min-w-[52rem]'} table-fixed text-left text-sm whitespace-nowrap`}>
+          <table className={`w-full ${splitRequestColumns ? 'min-w-[80rem]' : showKedatangan ? 'min-w-[60rem]' : 'min-w-[52rem]'} table-fixed text-left text-sm whitespace-nowrap`}>
             <colgroup>
               <col className="w-16" />
-              <col className="w-[20%]" />
-              <col className="w-[26%]" />
-              <col className="w-[26%]" />
-              {showKedatangan && <col className="w-[16%]" />}
+              <col className={splitRequestColumns ? 'w-[12%]' : 'w-[20%]'} />
+              {splitRequestColumns && <col className="w-[12%]" />}
+              <col className={splitRequestColumns ? 'w-[24%]' : 'w-[26%]'} />
+              <col className={splitRequestColumns ? 'w-[14%]' : 'w-[26%]'} />
+              {showKedatangan && <col className={splitRequestColumns ? 'w-[18%]' : 'w-[16%]'} />}
               <col />
             </colgroup>
             <thead className="bg-gray-50/80 text-gray-600 font-semibold border-b border-gray-100">
               <tr>
                 <th scope="col" className="px-6 py-4 w-16 text-center">No</th>
                 <th scope="col" className="px-6 py-4">Tanggal</th>
-                <th scope="col" className="px-6 py-4">Permintaan</th>
+                {splitRequestColumns && <th scope="col" className="px-6 py-4 whitespace-normal">Divisi Pengajuan</th>}
+                <th scope="col" className="px-6 py-4">{splitRequestColumns ? 'Detail Barang' : 'Permintaan'}</th>
                 <th scope="col" className="px-6 py-4">Status</th>
                 {showKedatangan && <th scope="col" className="px-6 py-4">Kedatangan</th>}
                 <th scope="col" className="px-6 py-4">Aksi</th>
@@ -120,7 +190,12 @@ export function RekapPembelianReport({
                 <tr key={item.id} className="hover:bg-[#FF8A00]/5 transition-colors">
                   <td className="px-6 py-4 text-gray-500 text-center font-medium">{(page - 1) * 20 + index + 1}.</td>
                   <td className="px-6 py-4 text-gray-500 font-bold">{formatTanggal(item.tanggal)}</td>
-                  <td className="px-6 py-4 text-gray-700 whitespace-normal break-words">{item.permintaan}</td>
+                  {splitRequestColumns && <td className="px-6 py-4 text-gray-700 whitespace-normal break-words">{item.bagian.trim() || '-'}</td>}
+                  <td className="px-6 py-4 text-gray-700 whitespace-normal break-words">{splitRequestColumns ? <>
+                    <p className="mb-1 text-xs text-gray-500">{item.barang.length} barang</p>
+                    <ul className="space-y-1">{item.barang.map((barang, i) => <li key={i}>{`${barang.namaBarang || '-'} — ${barang.qty ?? '-'} ${barang.satuan || '-'}`}</li>)}</ul>
+                    {item.catatan && <p className="mt-1 text-xs text-gray-500">{item.catatan}</p>}
+                  </> : item.permintaan}</td>
                   <td className="px-6 py-4">
                     <StatusBadge tone={STATUS_TONE[item.statusApi]}>{item.status}</StatusBadge>
                   </td>
@@ -140,14 +215,14 @@ export function RekapPembelianReport({
               ))}
               {(loading || error) && (
                 <tr>
-                  <td colSpan={showKedatangan ? 6 : 5} className={`px-6 py-10 text-center ${error ? 'text-red-500' : 'text-gray-400 italic'}`}>
+                  <td colSpan={columnCount} className={`px-6 py-10 text-center ${error ? 'text-red-500' : 'text-gray-400 italic'}`}>
                     {error || 'Memuat data...'}
                   </td>
                 </tr>
               )}
               {!loading && !error && filteredData.length === 0 && (
                 <tr>
-                  <td colSpan={showKedatangan ? 6 : 5} className="px-6 py-10 text-center text-gray-400 italic">
+                  <td colSpan={columnCount} className="px-6 py-10 text-center text-gray-400 italic">
                     Data tidak ditemukan.
                   </td>
                 </tr>

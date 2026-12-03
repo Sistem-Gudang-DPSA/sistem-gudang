@@ -54,7 +54,7 @@ describe('pemutihan stok', () => {
     await waitFor(() => expect(api.calls('POST /api/v1/stock-reconciliations')).toHaveLength(1));
     const call = api.calls('POST /api/v1/stock-reconciliations')[0];
     expect(call.headers.get('Idempotency-Key')).toBeTruthy();
-    expect(call.body).toMatchObject({ lines: [{ itemId: 1, physicalQty: 7 }] });
+    expect(call.body).toMatchObject({ lines: [{ itemId: 1, physicalQty: 7, reviewedSystemQty: 10 }] });
     expect(nav.push).toHaveBeenCalledWith('/dashboard/ppic/transaksi/pemutihan-stok/9');
   });
 

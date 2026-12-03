@@ -16,6 +16,23 @@ permintaan yang direvisi lewat halaman terkait.
 
 ## Alur Persetujuan
 
+Pada tampilan frontend, permintaan dengan **Bagian/Sub bagian = PPIC** dan
+status backend `pending` langsung tampil **Disetujui** di daftar, modal detail,
+dan halaman tinjauan. Aturan ini tidak menunggu `currentStepOrder=3`; langkah
+backend yang masih 1, 2, atau belum tersedia tidak membuat pengajuan PPIC
+kembali tampil **Diajukan**. Nama bagian dibaca dari permintaan, bukan divisi
+akun yang sedang melihat, dengan mengabaikan spasi tepi dan perbedaan huruf
+besar/kecil. Status **Ditolak**, **Perlu Revisi**, dan **Dibatalkan** tetap
+dipertahankan. Progres pembelian tetap tampil jika barang sudah dipesan.
+
+Tinjauan permintaan PPIC sendiri menampilkan **Permintaan dibuat PPIC dan
+disetujui otomatis.**, tanpa tombol Setuju, Tolak, atau Revisi ulang. Ini
+penyesuaian tampilan frontend; tidak ada keputusan tambahan yang dikirim atau
+status backend yang diganti. Pembuatan PO tetap mengikuti tahap dan permission
+backend yang sebenarnya.
+
+Alur berikut berlaku ketika pemohonnya Gudang:
+
 1. Gudang mengirim `POST /api/v1/approvals` dengan `type=purchase-request`.
    Backend mencatat langkah pengajuan otomatis dan menempatkan permintaan
    pada langkah 2 dengan status **Menunggu PPIC**.
@@ -63,6 +80,30 @@ PPIC dengan `purchase-request.create` dapat membuat permintaan baru lewat
 tombol **Ajukan Permintaan Pembelian**. Halaman tambah PPIC memakai form
 bersama yang sama dengan Gudang dan identitasnya terisi otomatis dari akun.
 
+## Riwayat pengajuan dan keputusan PPIC
+
+Riwayat pada detail permintaan membedakan pengajuan Gudang dari persetujuan
+PPIC. Catatan otomatis backend **Auto-approved: requester's own domain** pada
+langkah pengajuan Gudang ditampilkan frontend sebagai **Diajukan**, dengan
+catatan **Pengajuan permintaan oleh pemohon.** Untuk pemohon PPIC atau pada
+langkah PPIC (`stepOrder=2`), catatan otomatis tetap ditampilkan sebagai
+**Disetujui**, dengan catatan
+**Permintaan dibuat dan disetujui otomatis oleh PPIC.** Nama, tanggal, dan
+putaran tetap dipertahankan. Pengajuan PPIC sendiri tidak perlu keputusan
+manual lagi setelah persetujuan otomatis tersebut.
+
+Sebelum PPIC mengambil keputusan atas pengajuan Gudang, permintaan tetap **Menunggu PPIC** dan
+tombol **Setuju**, **Tolak**, serta **Revisi** mengikuti izin pengguna. Setelah
+**Setuju** berhasil disimpan, detail dimuat ulang dan keputusan nyata tampil
+sebagai **Disetujui** sesuai riwayat yang dikembalikan backend. Jika simpan
+gagal, frontend menampilkan kesalahan tanpa menambahkan persetujuan. Keputusan
+manual dan riwayat putaran sebelumnya tetap dipertahankan. Penyesuaian ini
+hanya pada tampilan frontend; data dan alur persetujuan backend tetap digunakan.
+Pengajuan PPIC sendiri memakai status tampilan **Disetujui** meskipun backend
+masih mengembalikan langkah pengajuan atau tinjauan. Status tersimpan tidak
+diubah. Frontend tidak membuat entri riwayat baru jika backend belum
+mengembalikannya.
+
 ## Revisi dan data lama
 
 Permintaan yang direvisi dikembalikan kepada pembuat aslinya. Gudang
@@ -76,8 +117,8 @@ Migrasi backend `0040_gudang_ppic_purchase_approval` menambahkan langkah
 Gudang, PPIC, dan Purchasing serta permission bawaan. Permintaan pending
 lama menunggu PPIC, sedangkan permintaan yang sudah final dan riwayatnya
 tetap dipertahankan. Permintaan historis yang dibuat PPIC tetap dapat dibaca
-dan diperbaiki oleh pembuat aslinya melalui URL edit/revisi lama; pengajuan
-baru PPIC diblokir. Konfigurasi backend harus dimigrasikan bersama frontend.
+dan diperbaiki oleh pembuat aslinya melalui URL edit/revisi lama. Konfigurasi
+backend harus dimigrasikan bersama frontend.
 
 ## Lampiran
 
@@ -135,7 +176,7 @@ Ketiga pilihan berdiri sendiri dan wajib terisi sebelum mengajukan.
 Nilainya dikirim sebagai `bagian`, `namaPemohon`, dan `jabatan` pada payload
 permintaan. Saat membuka data lama, nilai yang belum ada di daftar dummy tetap
 muncul dan dipertahankan saat disimpan. Identitas ditata dalam dua kolom:
-**Nama** dan **Bagian/Sub bagian** di kiri, **Jabatan** dan **Tanggal Pengajuan**
+**Nama** dan **Jabatan** di kiri, **Bagian/Sub bagian** dan **Tanggal Pengajuan**
 di kanan; pada layar sempit kedua kolom bertumpuk. Lebar nilai dibatasi
 sekitar 320 px agar tidak terlalu panjang.
 
@@ -143,7 +184,7 @@ Pada pengajuan baru di Gudang maupun PPIC, ketiga kolom otomatis terisi dari aku
 
 ## Kolom rincian barang pada form
 
-Tabel rincian memakai delapan kolom: **No**, **Nama Barang**, **Stok**, **QTY**, **SAT**, **Proyek**, **Keterangan**, dan **Aksi**. Kolom **Tanggal**, **Supplier**, dan **Dikirim Tanggal** tidak ditampilkan lagi karena tidak diperlukan pengaju di Gudang. Lebar kolom dibagi 4%, 24%, 8%, 8%, 6%, 22%, 22%, dan 6% agar nama barang, proyek, dan keterangan mendapat ruang lebih besar. Kolom **Aksi** di akhir berisi ikon tempat sampah yang selalu terlihat; mengkliknya mengosongkan baris tersebut, sehingga baris itu tidak ikut dikirim saat disimpan.
+Tabel rincian memakai delapan kolom: **No**, **Nama Barang**, **Stok**, **QTY**, **SAT**, **Proyek**, **Keterangan**, dan **Aksi**. Kolom **Tanggal**, **Supplier**, dan **Dikirim Tanggal** tidak ditampilkan lagi karena tidak diperlukan pengaju di Gudang. Lebar kolom dibagi 4%, 24%, 8%, 8%, 6%, 22%, 22%, dan 6% agar nama barang, proyek, dan keterangan mendapat ruang lebih besar. Kolom **Aksi** di akhir berisi ikon tempat sampah yang selalu terlihat; mengkliknya langsung menghapus baris beserta seluruh isinya dari form Gudang maupun PPIC. Nomor baris berikutnya menyesuaikan, dan barang yang dihapus tidak ikut dikirim saat disimpan. Semua baris dapat dihapus; gunakan **+ Baris** untuk mengisi barang kembali. Permintaan tetap wajib memiliki minimal satu baris barang lengkap sebelum disimpan atau diajukan.
 
 ## Pilihan proyek pada rincian barang
 
@@ -210,6 +251,27 @@ hanya ada pada jalur PPIC bagi pengguna dengan `purchase-request.create`,
 `approval.view`, atau `purchase-request.approve`. Jalur Gudang tidak
 menampilkan cetak, dan tautan edit/tambah tetap mengikuti divisi asal.
 
+## Qty Beli pada detail permintaan Gudang
+
+Modal **Detail** pada daftar Permintaan Pembelian Gudang menampilkan kolom
+**Qty Beli** tepat di kanan **QTY**. QTY adalah jumlah permintaan asli;
+Qty Beli adalah total `barang[].jumlah` dari PO tersimpan yang terhubung ke
+permintaan tersebut, termasuk PO **DRAFT**. Baris dicocokkan memakai
+`barang[].lineIndex`, bukan nama barang. Jika Purchasing membagi satu baris
+ke beberapa supplier atau PO, jumlahnya dijumlahkan. PO **CANCELLED** tidak
+dihitung. Baris yang belum memiliki PO tampil **-**; baris PO lama tanpa
+`lineIndex` tidak dicocokkan secara perkiraan.
+
+Data diambil hanya saat modal Gudang dibuka dan akun memiliki
+`purchase-order.view`, melalui `GET /api/v1/purchase-orders` dengan
+`approvalRequestId` untuk seluruh halaman, lalu
+`GET /api/v1/purchase-orders/{id}` untuk rincian barangnya. Membuka ulang
+modal memuat data terbaru. Selama pemuatan tampil **Memuat...**; jika gagal,
+Qty Beli tampil **Tidak tersedia**, disertai pesan dan tombol
+**Coba lagi muat Qty Beli**. Total parsial tidak ditampilkan jika ada rincian
+PO yang gagal dimuat. Akun tanpa izin melihat PO tetap bisa membaca rincian
+permintaan, tetapi Qty Beli tampil **Tidak tersedia** dengan keterangan izin.
+
 ## Penandatangan permintaan pembelian Gudang
 
 Form tambah, edit, dan revisi permintaan pembelian pada jalur Gudang
@@ -220,6 +282,20 @@ Barang Jadi memakai penandatangan yang sama, termasuk saat dicetak dari
 daftar PPIC. Untuk permintaan bagian lain, penandatangan persetujuan tetap
 **Bag. Purchasing**. Penandatangan PPIC sesuai dengan persetujuan permintaan;
 tahap Purchasing yang masih diwajibkan backend diselesaikan saat PO disimpan.
+
+## Kolom daftar permintaan Purchasing
+
+Daftar Permintaan Pembelian Purchasing menampilkan **No**, **Tanggal**,
+**Divisi Pengajuan**, **Detail Barang**, **Status**, **Kedatangan**, dan **Aksi**.
+Divisi Pengajuan berasal dari bagian pemohon pada permintaan tersimpan.
+Detail Barang menampilkan jumlah baris barang, seluruh nama barang beserta
+QTY dan satuan, serta catatan permintaan jika tersedia. Keduanya tidak lagi
+digabung sebagai teks seperti **PPIC - 1 barang**. Divisi yang tidak tersedia
+ditampilkan **-**; permintaan tanpa rincian menampilkan **0 barang**.
+Data memakai payload daftar `GET /api/v1/approvals` yang sudah dimuat.
+Teks rincian membungkus dan tabel dapat digeser horizontal pada layar sempit.
+Tautan Lihat Permintaan tetap menuju detail Purchasing. Rekap Pembelian PPIC
+tetap memakai kolom Permintaan pada komponen bersama yang sama.
 
 ## Rincian permintaan dan persiapan PO Purchasing
 

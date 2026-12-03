@@ -146,7 +146,7 @@ tersebut tidak tampil di sidebar (`visibleNav`) tetapi tetap dipakai
 `canAccess`, sehingga URL-nya masih dijaga permission dan bukan terbuka bebas.
 Saat ini yang disembunyikan (#6):
 
-- Divisi **Gudang Barang Jadi** dan **Produksi**.
+- Divisi **Gudang Barang Jadi**.
 - Gudang: **Checklist Dokubah**, **Rekap Dokubah**, **Realisasi SPK**.
 - PPIC: **Penawaran Harga**, **Dokubah**, **SPK Internal & Mutasi Stok**,
   **Approval**.
