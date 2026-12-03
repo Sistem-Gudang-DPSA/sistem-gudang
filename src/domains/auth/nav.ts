@@ -244,15 +244,21 @@ export const NAV_DIVISIONS: NavDivision[] = [
     icon: Factory,
     theme: "blue",
     domains: ["produksi"],
-    anyOf: ["report.view"],
-    hidden: true,
-    groups: [{
+    anyOf: ["report.view", "purchase-order.view"],
+    groups: [
+      {
+      title: "Master",
+      items: [
+        { href: "/dashboard/produksi/master/data-barang", label: "Data Barang", anyOf: ["report.view"] },
+      ],
+    },
+    {
       title: "Laporan",
       items: [
-        { href: "/dashboard/produksi/laporan/data-barang", label: "Data Barang", anyOf: ["report.view"] },
-        { href: "/dashboard/produksi/laporan/realisasi-spk", label: "Realisasi SPK", anyOf: ["report.view"] },
+        { href: "/dashboard/produksi/laporan/PO-barang", label: "Lihat PO Barang", anyOf: ["purchase-order.view"] },
       ],
-    }],
+    },
+  ],
   },
 ];
 

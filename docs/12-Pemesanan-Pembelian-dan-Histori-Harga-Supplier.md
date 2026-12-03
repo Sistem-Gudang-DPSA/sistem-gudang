@@ -219,3 +219,11 @@ tautan detail PO dan tombol **Submit PO** yang memanggil
 `POST /api/v1/purchase-orders/{id}/submit`. **Batal** kembali ke daftar PO
 Purchasing. PO yang sudah disubmit atau dibatalkan tidak menyediakan tombol
 atau form edit.
+
+## Lihat PO Barang (Produksi)
+
+Route `/dashboard/produksi/laporan/PO-barang`, hanya lihat. Satu baris per barang PO: tanggal, nomor PO,
+No SPK, kode, nama, satuan, qty PO, diterima gudang, sisa, supplier, dan status PO. Butuh `purchase-order.view`.
+Data dari `GET /api/v1/purchase-orders` lalu `GET /api/v1/purchase-orders/:id` per PO (maksimal 4 sekaligus).
+Pencarian, filter tanggal, urutan, dan paginasi (20) berlaku per PO. Export CSV mencakup halaman yang tampil.
+Menu: Produksi > Laporan > Lihat PO Barang. Data Barang Produksi ada di `/dashboard/produksi/master/data-barang`.
