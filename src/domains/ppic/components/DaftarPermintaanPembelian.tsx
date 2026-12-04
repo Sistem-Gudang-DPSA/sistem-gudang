@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { listApprovals } from '@/domains/ppic/api';
 import { displayDate, toDateRange } from '@/domains/inventory/date';
 import type { ApprovalRequest, ApprovalStatus } from '@/domains/ppic/types';
-import { permintaan_pembelian_path, statusTampilanPermintaan } from '@/domains/ppic/data/pembelian';
+import { PURCHASING_STEP, permintaan_pembelian_path, statusTampilanPermintaan } from '@/domains/ppic/data/pembelian';
 import { useApiData } from '@/shared/lib/use-api-data';
 import Pagination from '@/shared/components/Pagination';
 import ActionMenu from '@/shared/components/ActionMenu';
@@ -30,7 +30,7 @@ const purchaseLabel = (request: ApprovalRequest) => request.purchaseStatus === '
 // Satu status untuk kolom Status Permintaan: progres pembelian dipakai setelah disetujui.
 const statusPermintaan = (request: ApprovalRequest) => {
   const status = statusTampilanPermintaan(request.status, request.payload?.bagian);
-  if (status === 'approved' || (status === 'pending' && request.currentStepOrder === 3)) {
+  if (status === 'approved' || (status === 'pending' && request.currentStepOrder === PURCHASING_STEP)) {
     if (request.purchaseStatus === 'PURCHASED') return { label: 'Sudah dibeli', cls: 'bg-green-100 text-green-800 border-green-200' };
     if (request.purchaseStatus === 'PARTIALLY_PURCHASED') return { label: 'Sebagian dibeli', cls: 'bg-amber-100 text-amber-800 border-amber-200' };
     return STATUS_LABEL.approved;

@@ -8,6 +8,7 @@ import { useApiData } from "@/shared/lib/use-api-data";
 import { fetchAllPages } from "@/shared/lib/fetch-all";
 import { useCan } from "@/domains/auth/user-context";
 import { listApprovals } from "@/domains/ppic/api";
+import { PURCHASING_STEP } from "@/domains/ppic/data/pembelian";
 import { formatRupiah } from "@/domains/ppic/data/dokubah";
 import { listPurchaseOrders, listSuppliers } from "@/domains/purchasing/api";
 
@@ -22,7 +23,7 @@ const tanggal = (iso?: string) => {
 };
 
 const listSiapPurchasing = () => fetchAllPages((page, pageSize) => listApprovals({ type: "purchase-request", status: "pending", page, pageSize }))
-  .then((rows) => rows.filter((a) => a.status === "pending" && a.currentStepOrder === 3));
+  .then((rows) => rows.filter((a) => a.status === "pending" && a.currentStepOrder === PURCHASING_STEP));
 
 function PendingCard() {
   const { data, error } = useApiData(listSiapPurchasing, "purchasing-siap-po", "Gagal memuat permintaan pembelian yang siap diproses.", 1000);

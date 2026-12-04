@@ -6,7 +6,7 @@ import { useParams, useSearchParams } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { formatAngka } from '@/domains/ppic/data/dokubah';
 import { approveApproval } from '@/domains/ppic/api';
-import { fetchPermintaan, type PermintaanPembelian } from '@/domains/ppic/data/pembelian';
+import { PURCHASING_STEP, fetchPermintaan, type PermintaanPembelian } from '@/domains/ppic/data/pembelian';
 import { useApiData } from '@/shared/lib/use-api-data';
 import { createPurchaseOrder, savePurchaseRequestMapping, submitPurchaseOrder } from '@/domains/purchasing/api';
 import { todayIso } from '@/domains/inventory/date';
@@ -46,7 +46,7 @@ export default function PemesananPembelianPurchasing() {
     return <div className="py-10 text-center text-sm text-gray-400 italic">{error || 'Memuat data...'}</div>;
   }
 
-  if (permintaan && permintaan.statusApi !== 'approved' && !(permintaan.statusApi === 'pending' && permintaan.currentStepOrder === 3)) {
+  if (permintaan && permintaan.statusApi !== 'approved' && !(permintaan.statusApi === 'pending' && permintaan.currentStepOrder === PURCHASING_STEP)) {
     return <div className="py-10 text-center text-sm text-gray-500">PO baru bisa dibuat setelah permintaan pembelian disetujui PPIC.</div>;
   }
 
@@ -84,7 +84,7 @@ function KelompokPemesanan({ permintaan }: { permintaan: PermintaanPembelian }) 
     approvalTask.current = (async () => {
       const latest = await fetchPermintaan(String(permintaan.id));
       if (latest.statusApi === 'approved') return;
-      if (latest.statusApi !== 'pending' || latest.currentStepOrder !== 3) throw new Error('Permintaan belum disetujui PPIC atau statusnya sudah berubah. Muat ulang detail permintaan.');
+      if (latest.statusApi !== 'pending' || latest.currentStepOrder !== PURCHASING_STEP) throw new Error('Permintaan belum disetujui PPIC atau statusnya sudah berubah. Muat ulang detail permintaan.');
       if (!canApprove) throw new Error('Akun ini belum memiliki izin menyelesaikan proses permintaan untuk membuat PO. Hubungi Superadmin.');
       await approveApproval(permintaan.id);
       const updated = await fetchPermintaan(String(permintaan.id));

@@ -2,7 +2,7 @@
 
 import React from 'react';
 import PermintaanPembelianPPIC from '@/domains/ppic/components/PermintaanPembelian';
-import type { PermintaanPembelian } from '@/domains/ppic/data/pembelian';
+import { PURCHASING_STEP, type PermintaanPembelian } from '@/domains/ppic/data/pembelian';
 import { rekap_pembelian_path } from '@/domains/purchasing/data/pembelian';
 import DaftarPoPermintaan from './DaftarPoPermintaan';
 import RincianPermintaanPurchasing from './RincianPermintaanPurchasing';
@@ -16,7 +16,7 @@ function AksiPurchasing({ permintaan }: { permintaan: PermintaanPembelian }) {
     return null;
   }
   if (permintaan.statusApi === 'pending') {
-    return <p className="text-sm text-gray-600">{permintaan.currentStepOrder === 3 ? 'Lengkapi supplier, harga, dan Qty Dibeli, lalu Generate PO.' : 'Menunggu persetujuan PPIC.'}</p>;
+    return <p className="text-sm text-gray-600">{permintaan.currentStepOrder === PURCHASING_STEP ? 'Lengkapi supplier, harga, dan Qty Dibeli, lalu Generate PO.' : 'Menunggu persetujuan PPIC.'}</p>;
   }
   return <p className="text-sm text-gray-600">Status permintaan: {permintaan.status}</p>;
 }
