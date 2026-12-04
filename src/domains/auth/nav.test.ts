@@ -92,7 +92,16 @@ describe("visibleNav", () => {
     const inventory = withDomain(user(SEEDED.kInventory), "inventory");
     expect(itemsOf(inventory, "gudang")).not.toContain("Checklist Dokubah");
     expect(itemsOf(inventory, "gudang")).not.toContain("Rekap Dokubah");
-    expect(itemsOf(inventory, "gudang")).not.toContain("Realisasi SPK");
+  });
+
+  it("menampilkan Realisasi SPK di Gudang (dokubah.view) dan PPIC (report.view)", () => {
+    const gudang = withDomain(user([...SEEDED.kInventory, "dokubah.view"]), "inventory");
+    expect(itemsOf(gudang, "gudang")).toContain("Realisasi SPK");
+    const path = "/dashboard/ppic/laporan/realisasi-spk";
+    const ppic = withDomain(user(["material-request.create", "report.view"]), "ppic");
+    expect(itemsOf(ppic, "ppic")).toContain("Realisasi SPK");
+    expect(canAccess(ppic, path)).toBe(true);
+    expect(canAccess({ ...ppic, permissions: ["material-request.create"] }, path)).toBe(false);
   });
 
   it("allows PO readers and creators into PO Barang with their own action permissions", () => {
@@ -233,7 +242,7 @@ describe("sidebar per seeded role", () => {
     const ppic = withDomain(user(SEEDED.ppic), "ppic");
     expect(labels(ppic)).toEqual(["ppic"]);
     expect(itemsOf(ppic, "ppic")).toEqual([
-      "Data Barang", "Permintaan Pembelian", "Rekap Pembelian",
+      "Data Barang", "Permintaan Pembelian", "Pengajuan Edit Barang Keluar", "Rekap Pembelian", "Realisasi SPK",
     ]);
     expect(canAccess(ppic, "/dashboard/gudang/laporan/rekap-permintaan")).toBe(false);
     expect(canAccess(ppic, "/dashboard/gudang/master/data-barang")).toBe(false);

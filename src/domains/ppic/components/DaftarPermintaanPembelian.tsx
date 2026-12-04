@@ -247,6 +247,7 @@ export function DaftarPermintaanPembelian({ basePath = permintaan_pembelian_path
                         <li key={i}>
                           {`${barang.namaBarang || '-'} — ${barang.qty ?? '-'} ${barang.satuan || '-'}`}
                           {projectNames(item).length > 1 && <p className="text-xs text-gray-500">Proyek / Client: {barang.proyek?.trim() || '-'}</p>}
+                          {barang.noSpk && <p className="text-xs text-gray-500">No. SPK: {barang.noSpk}</p>}
                           {barang.keterangan && <p className="text-xs text-gray-500">{barang.keterangan}</p>}
                         </li>
                       ))}

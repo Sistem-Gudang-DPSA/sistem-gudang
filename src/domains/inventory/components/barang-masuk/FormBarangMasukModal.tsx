@@ -7,6 +7,7 @@ import { displayDate } from '@/domains/inventory/date';
 import SearchableSelect from '@/shared/components/SearchableSelect';
 import QrCameraScanner from '../QrCameraScanner';
 import BarisBarangMasukTable from './BarisBarangMasukTable';
+import HasilQc from './HasilQc';
 import { inputClass, labelClass, primaryClass, rowClass, secondaryClass } from './styles';
 import { useFormBarangMasuk, type SaveBarangMasuk } from './useFormBarangMasuk';
 
@@ -46,7 +47,7 @@ export default function FormBarangMasukModal({ onClose, onSave }: { onClose: () 
             <p className="px-4 py-2 border border-gray-300 rounded-lg bg-gray-50 text-sm text-gray-800">Jumlah Barang : {f.baris.length}</p>
           </div>
           <p id="barang-masuk-qc-note" className="mb-5 rounded-lg border border-orange-100 bg-orange-50 px-3 py-2 text-xs text-orange-900">
-            <strong>Catatan:</strong> Barang masuk yang diinput adalah barang yang sudah lolos QC.
+            <strong>Catatan:</strong> Hanya barang lolos QC yang menambah stok. Barang tidak lolos QC dicatat sebagai retur.
           </p>
 
           {f.preview ? (
@@ -107,6 +108,7 @@ export default function FormBarangMasukModal({ onClose, onSave }: { onClose: () 
           )}
 
           <BarisBarangMasukTable f={f} />
+          <HasilQc f={f} />
           {visibleError && <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-600">{visibleError}</p>}
 
           <div className="flex flex-wrap items-center justify-between gap-4 mt-3">

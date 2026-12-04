@@ -14,6 +14,15 @@ Barang keluar harus diajukan ke superadmin sebelum dapat diedit. Tombol **Ajukan
 
 Pengajuan yang ditolak tidak membuka form edit atau pengajuan baru. Gagal menyimpan, misalnya karena stok tidak cukup, tidak menghabiskan izin edit. Admin lain tidak dapat memakai persetujuan milik pengaju. Tampilan gudang memuat ulang status setiap 15 detik selama menunggu dan saat tab kembali aktif. Halaman superadmin juga memperbarui daftar setiap 15 detik.
 
+## Halaman PPIC
+
+Menu **PPIC → Transaksi → Pengajuan Edit Barang Keluar**
+(`/dashboard/ppic/transaksi/pengajuan-edit-barang-keluar`) memakai daftar yang
+sama dengan superadmin, tanpa tautan ke halaman riwayat superadmin. Menu tampil
+untuk akun dengan `material-request.create`. API saat ini hanya mengizinkan
+superadmin untuk melihat, menyetujui, dan menolak pengajuan, sehingga akun PPIC
+mendapat pesan penolakan sampai backend membuka akses tersebut.
+
 ## Riwayat di superadmin
 
 Menu **Super Admin > Laporan > Riwayat Edit Barang Keluar** memuat transaksi yang editnya sudah berhasil disimpan (`USED`), diurutkan berdasarkan waktu edit terbaru. Tabel menampilkan nomor transaksi, client/SPK, produk/proyek, admin gudang yang mengedit dan waktu edit dalam WIB. Halaman pengajuan dan halaman riwayat memiliki tautan satu sama lain.
