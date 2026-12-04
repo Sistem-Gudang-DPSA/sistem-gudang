@@ -16,10 +16,11 @@ type Props = {
   itemSearch: ReturnType<typeof useItemSearch>;
   reload: () => void;
   setActionError: (message: string) => void;
+  saveRequest?: (form: FormBarangKeluar, mode: ModeKeluar, key: string) => Promise<unknown>;
 };
 
 // Form tambah barang keluar (SPK atau stok/internal): isian, scan, preview, dan simpan.
-export function useFormBarangKeluar({ itemSearch, reload, setActionError }: Props) {
+export function useFormBarangKeluar({ itemSearch, reload, setActionError, saveRequest }: Props) {
   const { items } = itemSearch;
   const [isOpen, setIsOpen] = useState(false);
   const [modeKeluar, setModeKeluar] = useState<ModeKeluar>("spk");
@@ -119,11 +120,14 @@ export function useFormBarangKeluar({ itemSearch, reload, setActionError }: Prop
     setForm((prev) => (prev.client === client ? prev : { ...prev, client, spk: "", namaItem: "" }));
   const pilihSpk = (spk: string) => setForm((prev) => ({ ...prev, spk, namaItem: "" }));
 
-  const cekForm = (f: FormBarangKeluar) =>
-    validasiForm(f, modeKeluar, {
+  const cekForm = (f: FormBarangKeluar) => {
+    if (saveRequest && f.baris.some((b) => b.itemId === null)) return "Pilih material pada setiap baris atau hapus baris yang tidak dipakai.";
+    if (saveRequest && f.baris.some((b) => !Number.isInteger(Number(b.qty)))) return "Jumlah permintaan harus berupa bilangan bulat.";
+    return validasiForm(f, modeKeluar, {
       spkAda: spkPilihan.some((p) => p.value === f.spk),
       produkAda: produkTracking.some((p) => p.name === f.namaItem),
     });
+  };
 
   // Stok disalin saat scan, jadi bisa basi. Hanya baris yang qty-nya melebihi stok diambil ulang;
   // bila gagal diambil, stok lama dipakai.
@@ -202,7 +206,8 @@ export function useFormBarangKeluar({ itemSearch, reload, setActionError }: Prop
       const payload = JSON.stringify(input);
       if (!draftKey.current.key || draftKey.current.payload !== payload)
         draftKey.current = { key: randomId(), payload };
-      await createOutbound(input, draftKey.current.key);
+      if (saveRequest) await saveRequest(terkini, modeKeluar, draftKey.current.key);
+      else await createOutbound(input, draftKey.current.key);
       draftKey.current = { key: "", payload: "" };
 
       setPreviewOpen(false);
@@ -229,7 +234,7 @@ export function useFormBarangKeluar({ itemSearch, reload, setActionError }: Prop
       }
     } catch (err) {
       // Preview tetap terbuka supaya pengguna bisa membaca pesan dan memperbaiki
-      setModalError(err instanceof ApiError ? err.message : "Gagal menyimpan barang keluar.");
+      setModalError(err instanceof ApiError ? err.message : saveRequest ? "Gagal menyimpan permintaan barang." : "Gagal menyimpan barang keluar.");
     } finally {
       submittingRef.current = false;
       setSaving(false);

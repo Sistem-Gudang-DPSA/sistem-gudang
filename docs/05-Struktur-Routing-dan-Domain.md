@@ -168,6 +168,34 @@ memiliki `report.view` tetap tidak mendapat akses Keuangan.
 Untuk akun tanpa `domainCode`, navigasi mengikuti permission saja sehingga
 `report.view` juga menampilkan Keuangan.
 
+## Menu Produksi
+
+Divisi **Produksi** tampil untuk pengguna domain `produksi` dengan permission
+`item.view` atau `purchase-order.view`, serta superadmin. Menu yang tersedia:
+
+- **Master → Data Barang** (`/dashboard/produksi/master/data-barang`),
+  membutuhkan `item.view`. Menampilkan data tanpa harga, pencarian, filter,
+  ekspor, cetak label, dan tombol **Detail** per barang. Tidak ada aksi tambah,
+  edit, hapus, pengaturan supplier, atau unggah foto.
+- **Laporan → Lihat PO Barang** (`/dashboard/produksi/laporan/PO-barang`),
+  membutuhkan `purchase-order.view`. Hanya lihat: satu baris per barang PO
+  dengan detail penerimaan, pencarian, filter tanggal, dan ekspor.
+- **Permintaan Barang** sementara disembunyikan dari menu Produksi, termasuk
+  untuk superadmin, melalui `PERMINTAAN_BARANG_ENABLED = false` di
+  `src/domains/produksi/features.ts`. URL
+  `/dashboard/produksi/transaksi/permintaan-barang` dialihkan ke dashboard
+  Produksi tanpa merender halaman, tombol pengajuan, atau memuat data permintaan.
+  Implementasi form SPK/Stok-Internal, detail, checklist, dan cetak tetap disimpan.
+  Pengaktifan kembali memakai penanda yang sama; checkbox dan Print pada daftar
+  memiliki penanda terpisah `PERMINTAAN_BARANG_PRINT_ENABLED`.
+
+Halaman awal Produksi membuka Data Barang jika diizinkan, atau Lihat PO Barang jika
+pengguna hanya memiliki izin baca PO. Halaman awal tidak mengarahkan pengguna
+ke Permintaan Barang selama fitur disembunyikan. Laporan Realisasi SPK tidak
+tersedia dalam menu atau akses pengguna Produksi. Akses tetap dijaga sesuai
+domain dan permission pengguna. Untuk akun tanpa `domainCode`, navigasi
+mengikuti permission barang atau PO.
+
 ## Laporan Masalah Superadmin
 
 Halaman `/dashboard/superadmin/laporan-masalah` membuka filter Status pada

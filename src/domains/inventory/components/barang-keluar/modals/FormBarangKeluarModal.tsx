@@ -31,10 +31,12 @@ export default function FormBarangKeluarModal({
   f,
   itemSearch,
   onBack,
+  requestMode = false,
 }: {
   onBack: () => void;
   f: ReturnType<typeof useFormBarangKeluar>;
   itemSearch: ReturnType<typeof useItemSearch>;
+  requestMode?: boolean;
 }) {
   const { form, modeKeluar, saving, modalError, scan } = f;
   const formTanggalRef = useRef<HTMLInputElement>(null);
@@ -43,6 +45,9 @@ export default function FormBarangKeluarModal({
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-md transition-opacity duration-300 p-4">
       <form
+        role={requestMode ? "dialog" : undefined}
+        aria-modal={requestMode ? true : undefined}
+        aria-label={requestMode ? `Form Permintaan Barang ${modeKeluar === "stok" ? "Stok / Internal" : "SPK"}` : undefined}
         onSubmit={f.bukaPreview}
         noValidate
         className="bg-white rounded-xl shadow-2xl w-full max-w-4xl max-h-full overflow-y-auto p-6 sm:p-8 relative animate-in zoom-in-95 duration-200"
@@ -61,12 +66,12 @@ export default function FormBarangKeluarModal({
           <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 mb-6 pr-10">
             <div className="flex min-w-0 items-center gap-3">
               <button type="button" onClick={onBack} disabled={saving}
-                aria-label="Kembali ke pilihan jenis barang keluar" title="Kembali"
+                aria-label={requestMode ? "Kembali ke pilihan jenis permintaan barang" : "Kembali ke pilihan jenis barang keluar"} title="Kembali"
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-gray-500 transition-colors hover:bg-orange-50 hover:text-orange-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 disabled:opacity-50">
                 <ArrowLeft aria-hidden="true" className="h-5 w-5" />
               </button>
               <h2 className="text-[18px] font-extrabold text-black tracking-wide uppercase">
-                Form Barang Keluar {modeKeluar === "stok" ? "Stok / Internal" : "SPK"}
+                Form {requestMode ? "Permintaan Barang" : "Barang Keluar"} {modeKeluar === "stok" ? "Stok / Internal" : "SPK"}
               </h2>
             </div>
 
@@ -210,7 +215,7 @@ export default function FormBarangKeluarModal({
             )}
           </div>
 
-          <PanelScan scan={scan} baris={form.baris} pengambilOk={pengambilOk} onTambahManual={f.tambahManual} />
+          <PanelScan scan={scan} baris={form.baris} pengambilOk={pengambilOk} onTambahManual={f.tambahManual} manualOnly={requestMode} />
 
           <BarisBarangKeluarTable
             baris={form.baris}
@@ -220,6 +225,7 @@ export default function FormBarangKeluarModal({
             onPilihMaterial={f.pilihMaterial}
             patchBaris={f.patchBaris}
             setBaris={f.setBaris}
+            manualOnly={requestMode}
           />
 
           {(modalError || itemSearch.error) && (

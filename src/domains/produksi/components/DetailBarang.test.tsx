@@ -34,10 +34,10 @@ describe('detail Data Barang Produksi', () => {
     expect(screen.getByRole('dialog').textContent).not.toMatch(/harga|98\.?765/i);
   });
 
-  it('tanpa item.view tidak ada tombol detail', async () => {
+  it('tanpa item.view hanya menampilkan pesan izin', () => {
     installFakeApi(routes);
     render(withUser(<DataBarang />, ['report.view']));
-    await screen.findByText('Triplex');
+    expect(screen.getByRole('alert').textContent).toContain('tidak memiliki izin');
     expect(screen.queryByRole('button', { name: 'Lihat Detail Triplex' })).toBeNull();
   });
 });

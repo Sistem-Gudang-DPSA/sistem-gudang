@@ -2846,6 +2846,13 @@
                               "spk": {
                                 "type": "string"
                               },
+                              "recipientType": {
+                                "type": "string",
+                                "enum": [
+                                  "PRODUKSI",
+                                  "INTERNAL"
+                                ]
+                              },
                               "clientName": {
                                 "type": "string"
                               },
@@ -2884,6 +2891,7 @@
                               "id",
                               "requestDate",
                               "spk",
+                              "recipientType",
                               "clientName",
                               "productionItem",
                               "toolGroup",
@@ -3066,7 +3074,7 @@
           "Material Request"
         ],
         "summary": "File a material request",
-        "description": "spk must be one of GET /api/v1/tracking/spk (400 otherwise) and clientName is taken from there, a clientName in the body is ignored. Always created as PENDING, with at least one item line. Creating a request or changing its status never changes stock, only outbound does. Optional Idempotency-Key header (8 to 100 characters): with it, the same key and payload within 24 hours returns the stored answer with the same status and header Idempotency-Replayed: true and does not repeat the write; the same key with a different payload is 409; a malformed key is 400. Without it the request behaves as before.",
+        "description": "recipientType defaults to PRODUKSI: spk must be one of GET /api/v1/tracking/spk (400 otherwise) and clientName is taken from there. For INTERNAL, spk is the manually entered stock/internal ID and clientName is Internal; no tracking lookup is required. A clientName in the body is ignored. toolGroup carries the requester/craftsman name. Always created as PENDING, with at least one distinct item line and integer qty from 1 to 1000000. Creating a request or changing its status never changes stock, only outbound does. Optional Idempotency-Key header (8 to 100 characters): with it, the same key and payload within 24 hours returns the stored answer with the same status and header Idempotency-Replayed: true and does not repeat the write; the same key with a different payload is 409; a malformed key is 400. Without it the request behaves as before.",
         "security": [
           {
             "bearerAuth": []
@@ -3097,6 +3105,14 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 100
+                  },
+                  "recipientType": {
+                    "type": "string",
+                    "enum": [
+                      "PRODUKSI",
+                      "INTERNAL"
+                    ],
+                    "default": "PRODUKSI"
                   },
                   "productionItem": {
                     "type": "string",
@@ -3179,6 +3195,13 @@
                         "spk": {
                           "type": "string"
                         },
+                        "recipientType": {
+                          "type": "string",
+                          "enum": [
+                            "PRODUKSI",
+                            "INTERNAL"
+                          ]
+                        },
                         "clientName": {
                           "type": "string"
                         },
@@ -3250,6 +3273,7 @@
                         "id",
                         "requestDate",
                         "spk",
+                        "recipientType",
                         "clientName",
                         "productionItem",
                         "toolGroup",
@@ -3462,6 +3486,13 @@
                         "spk": {
                           "type": "string"
                         },
+                        "recipientType": {
+                          "type": "string",
+                          "enum": [
+                            "PRODUKSI",
+                            "INTERNAL"
+                          ]
+                        },
                         "clientName": {
                           "type": "string"
                         },
@@ -3533,6 +3564,7 @@
                         "id",
                         "requestDate",
                         "spk",
+                        "recipientType",
                         "clientName",
                         "productionItem",
                         "toolGroup",
@@ -3768,6 +3800,13 @@
                         "spk": {
                           "type": "string"
                         },
+                        "recipientType": {
+                          "type": "string",
+                          "enum": [
+                            "PRODUKSI",
+                            "INTERNAL"
+                          ]
+                        },
                         "clientName": {
                           "type": "string"
                         },
@@ -3839,6 +3878,7 @@
                         "id",
                         "requestDate",
                         "spk",
+                        "recipientType",
                         "clientName",
                         "productionItem",
                         "toolGroup",
