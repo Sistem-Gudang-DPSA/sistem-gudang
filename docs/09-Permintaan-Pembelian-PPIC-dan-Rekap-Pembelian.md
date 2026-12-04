@@ -184,7 +184,7 @@ Pada pengajuan baru di Gudang maupun PPIC, ketiga kolom otomatis terisi dari aku
 
 ## Kolom rincian barang pada form
 
-Tabel rincian memakai delapan kolom: **No**, **Nama Barang**, **Stok**, **QTY**, **SAT**, **Proyek**, **Keterangan**, dan **Aksi**. Kolom **Tanggal**, **Supplier**, dan **Dikirim Tanggal** tidak ditampilkan lagi karena tidak diperlukan pengaju di Gudang. Lebar kolom dibagi 4%, 24%, 8%, 8%, 6%, 22%, 22%, dan 6% agar nama barang, proyek, dan keterangan mendapat ruang lebih besar. Kolom **Aksi** di akhir berisi ikon tempat sampah yang selalu terlihat; mengkliknya langsung menghapus baris beserta seluruh isinya dari form Gudang maupun PPIC. Nomor baris berikutnya menyesuaikan, dan barang yang dihapus tidak ikut dikirim saat disimpan. Semua baris dapat dihapus; gunakan **+ Baris** untuk mengisi barang kembali. Permintaan tetap wajib memiliki minimal satu baris barang lengkap sebelum disimpan atau diajukan.
+Tabel rincian memakai sembilan kolom: **No**, **Nama Barang**, **Stok**, **QTY**, **SAT**, **Proyek**, **No. SPK**, **Keterangan**, dan **Aksi**. Kolom **Tanggal**, **Supplier**, dan **Dikirim Tanggal** tidak ditampilkan lagi karena tidak diperlukan pengaju di Gudang. Lebar kolom dibagi 4%, 20%, 7%, 7%, 6%, 18%, 18%, 14%, dan 6% agar nama barang, proyek, dan keterangan mendapat ruang lebih besar. Kolom **Aksi** di akhir berisi ikon tempat sampah yang selalu terlihat; mengkliknya langsung menghapus baris beserta seluruh isinya dari form Gudang maupun PPIC. Nomor baris berikutnya menyesuaikan, dan barang yang dihapus tidak ikut dikirim saat disimpan. Semua baris dapat dihapus; gunakan **+ Baris** untuk mengisi barang kembali. Permintaan tetap wajib memiliki minimal satu baris barang lengkap sebelum disimpan atau diajukan.
 
 ## Pilihan proyek pada rincian barang
 
@@ -198,6 +198,10 @@ Nilai proyek lama tetap ditampilkan saat edit/revisi walaupun sudah tidak ada
 dalam daftar tracking. Mengganti proyek mengosongkan `noSpk` lama pada baris
 agar nomor SPK sebelumnya tidak ikut dipakai untuk proyek baru.
 Jika tracking gagal dimuat, form menampilkan pesan kesalahan.
+
+Kolom **No. SPK** (opsional) berisi SPK tracking milik client yang dipilih di
+kolom Proyek. Setelah dipilih, nama proyek dan tanggal masuk SPK tampil di
+bawahnya. Nomor SPK juga tampil di rincian pada daftar permintaan.
 
 ## Judul halaman rekap
 
