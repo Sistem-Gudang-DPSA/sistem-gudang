@@ -325,7 +325,7 @@ describe('rincian permintaan Purchasing', () => {
   });
 
   it('menyelesaikan tahap Purchasing sekali lalu membuka form PO tanpa menyimpan ulang mapping', async () => {
-    let current = { ...request, request: { ...request.request, status: 'pending', currentStepOrder: 3 } };
+    let current = { ...request, request: { ...request.request, status: 'pending', currentStepOrder: 2 } };
     const { api, view } = setup({
       'GET /api/v1/approvals/7': () => current,
       'POST /api/v1/approvals/7/approve': () => { current = { ...current, request: { ...current.request, status: 'approved' } }; return null; },
@@ -354,7 +354,7 @@ describe('rincian permintaan Purchasing', () => {
   });
 
   it('belum membuka input Purchasing selama permintaan masih menunggu PPIC', async () => {
-    setup({ 'GET /api/v1/approvals/7': { ...request, request: { ...request.request, status: 'pending', currentStepOrder: 2 } } });
+    setup({ 'GET /api/v1/approvals/7': { ...request, request: { ...request.request, status: 'pending', currentStepOrder: 1 } } });
     await screen.findByText('Rincian Daftar Barang');
     expect(screen.queryByLabelText('Qty Dibeli baris 1 supplier 1')).toBeNull();
     expect(screen.queryByLabelText('Supplier baris 1 supplier 1')).toBeNull();

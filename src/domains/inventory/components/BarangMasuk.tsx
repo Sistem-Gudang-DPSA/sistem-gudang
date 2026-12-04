@@ -3,8 +3,8 @@
 import { useCan } from '@/domains/auth/user-context';
 import { useState } from 'react';
 import { Search, Plus, Filter, Printer, X } from 'lucide-react';
-import { createInboundBatch, getItem, listInbound } from '@/domains/inventory/api';
-import type { CreateInboundBatchInput, InboundRow } from '@/domains/inventory/types';
+import { createInboundScanBatch, type InboundScanBatchInput, getItem, listInbound } from '@/domains/inventory/api';
+import type { InboundRow } from '@/domains/inventory/types';
 import { displayDate, toDateRange } from '@/domains/inventory/date';
 import { downloadCsv } from '@/shared/lib/csv';
 import { useApiData } from '@/shared/lib/use-api-data';
@@ -105,6 +105,7 @@ export default function BarangMasukGudang() {
 
   const [printing, setPrinting] = useState(false);
   const [actionError, setActionError] = useState("");
+  const [notice, setNotice] = useState("");
 
   const dateRange = toDateRange(filterDay, filterMonth, filterYear);
 
@@ -124,8 +125,8 @@ export default function BarangMasukGudang() {
   // Ekspor CSV untuk semua baris terfilter.
   const handleExportCsv = () => {
     downloadCsv('Data_Barang_Masuk.csv', [
-      ['No', 'Tanggal', 'Nomor PO', 'Kode Barang', 'Nama Barang', 'Supplier', 'Jumlah Kedatangan', 'Jumlah Rekap'],
-      ...rows.map((r, i) => [i + 1, displayDate(r.date), r.referenceNo ?? '', r.itemCode ?? '', r.itemName, namaSupplier(r, ''), r.qtyArrived, r.qtyPurchased ?? '']),
+      ['No', 'Tanggal', 'Nomor PO', 'No. SPK', 'Kode Barang', 'Nama Barang', 'Supplier', 'Jumlah Kedatangan', 'Jumlah Rekap'],
+      ...rows.map((r, i) => [i + 1, displayDate(r.date), r.referenceNo ?? '', r.spk ?? '', r.itemCode ?? '', r.itemName, namaSupplier(r, ''), r.qtyArrived, r.qtyPurchased ?? '']),
     ]);
   };
 
@@ -149,11 +150,12 @@ export default function BarangMasukGudang() {
 
   const openModal = () => setIsModalOpen(true);
 
-  const handleSimpan = async (input: CreateInboundBatchInput, key: string, cetakSetelah: boolean) => {
-    const saved = await createInboundBatch(input, key);
+  const handleSimpan = async (input: InboundScanBatchInput, key: string, cetakSetelah: boolean) => {
+    const saved = await createInboundScanBatch(input, key);
     setIsModalOpen(false);
+    setNotice(`Tersimpan: ${saved.passCount} barang lolos QC masuk stok, ${saved.returCount} barang tidak lolos QC dicatat sebagai retur.`);
     reload();
-    if (cetakSetelah) {
+    if (cetakSetelah && saved.items.length > 0) {
       try {
         await cetakBarangMasuk(saved.items);
       } catch (err) {
@@ -168,6 +170,8 @@ export default function BarangMasukGudang() {
         <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-gray-900 mb-1 uppercase">DATA BARANG MASUK</h1>
         <p className="text-gray-500 text-sm">Kelola rincian kedatangan barang dan rekap pembelian inventaris.</p>
       </div>
+
+      {notice && <p role="status" className="mb-4 p-3 bg-green-50 text-green-700 text-sm rounded-lg">{notice}</p>}
 
       {actionError && (
         <div role="alert" className="mb-4 flex items-center justify-between gap-3 p-3 bg-red-50 text-red-600 text-sm rounded-lg">
@@ -253,6 +257,7 @@ export default function BarangMasukGudang() {
                 <th scope="col" className="px-6 py-3">No</th>
                 <SortableTh label="Tanggal" sortKey="date" sort={sort} onSort={toggle} />
                 <SortableTh label="Nomor PO" sortKey="referenceNo" sort={sort} onSort={toggle} />
+                <th scope="col" className="px-6 py-3">No. SPK</th>
                 <SortableTh label="Informasi Barang" sortKey="itemName" sort={sort} onSort={toggle} />
                 <th scope="col" className="px-6 py-3">Supplier</th>
                 <th scope="col" className="px-6 py-3 text-center">Jumlah Kedatangan</th>
@@ -261,10 +266,10 @@ export default function BarangMasukGudang() {
             </thead>
             <tbody className="divide-y divide-gray-50">
               {loading && (
-                <tr><td colSpan={8} className="px-6 py-10 text-center text-gray-400">Memuat data...</td></tr>
+                <tr><td colSpan={9} className="px-6 py-10 text-center text-gray-400">Memuat data...</td></tr>
               )}
               {!loading && error && (
-                <tr><td colSpan={8} className="px-6 py-10 text-center text-red-500">{error}</td></tr>
+                <tr><td colSpan={9} className="px-6 py-10 text-center text-red-500">{error}</td></tr>
               )}
               {!loading && !error && rows.map((item, index) => (
                 <tr key={item.id} className="hover:bg-[#FF8A00]/5 transition-colors group">
@@ -274,6 +279,7 @@ export default function BarangMasukGudang() {
                   <td className="px-6 py-3 text-gray-500 text-center">{index + 1}.</td>
                   <td className="px-6 py-3 text-gray-500">{displayDate(item.date)}</td>
                   <td className="px-6 py-3 text-gray-500">{item.referenceNo ?? '-'}</td>
+                  <td className="px-6 py-3 text-gray-500">{item.spk || '-'}</td>
 
                   <td className="px-6 py-3">
                     <div className="flex flex-col">
@@ -290,7 +296,7 @@ export default function BarangMasukGudang() {
               ))}
               {!loading && !error && rows.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-6 py-10 text-center text-gray-400 italic">
+                  <td colSpan={9} className="px-6 py-10 text-center text-gray-400 italic">
                     Data tidak ditemukan untuk filter tersebut.
                   </td>
                 </tr>

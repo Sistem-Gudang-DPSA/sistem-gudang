@@ -13,6 +13,7 @@ export default function PreviewBarangKeluarModal({
   error,
   onBack,
   onConfirm,
+  requestMode = false,
 }: {
   form: FormBarangKeluar;
   mode: ModeKeluar;
@@ -22,6 +23,7 @@ export default function PreviewBarangKeluarModal({
   error: string;
   onBack: () => void;
   onConfirm: () => void;
+  requestMode?: boolean;
 }) {
   const stok = mode === "stok";
   return createPortal(
@@ -29,9 +31,9 @@ export default function PreviewBarangKeluarModal({
       <div role="dialog" aria-modal="true" aria-labelledby="preview-bk-judul"
         className="bg-white rounded-xl shadow-2xl w-full max-w-3xl max-h-full overflow-y-auto p-6 sm:p-8 relative animate-in zoom-in-95 duration-200">
         <h2 id="preview-bk-judul" className="text-[18px] font-extrabold text-black tracking-wide uppercase mb-1">
-          Preview Barang Keluar
+          Preview {requestMode ? "Permintaan Barang" : "Barang Keluar"}
         </h2>
-        <p className="text-sm text-gray-500 mb-6">Periksa data di bawah sebelum disimpan. Stok berkurang setelah dikonfirmasi.</p>
+        <p className="text-sm text-gray-500 mb-6">{requestMode ? "Periksa permintaan sebelum disimpan. Pengajuan tidak mengurangi stok gudang." : "Periksa data di bawah sebelum disimpan. Stok berkurang setelah dikonfirmasi."}</p>
 
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-3 mb-6 text-sm">
           {([
@@ -60,7 +62,7 @@ export default function PreviewBarangKeluarModal({
                 <th className="px-4 py-2.5">Dokubah</th>
                 <th className="px-4 py-2.5 text-right">Jumlah</th>
                 <th className="px-4 py-2.5 text-right">Stok Sekarang</th>
-                <th className="px-4 py-2.5 text-right">Sisa Setelah Keluar</th>
+                {!requestMode && <th className="px-4 py-2.5 text-right">Sisa Setelah Keluar</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -75,7 +77,7 @@ export default function PreviewBarangKeluarModal({
                     <td className="px-4 py-2.5 text-gray-600">{b.dokubah.replace(/\./g, ",") || "-"}</td>
                     <td className="px-4 py-2.5 text-right font-bold text-gray-800">{roundQty(qty)}</td>
                     <td className="px-4 py-2.5 text-right text-gray-600">{b.stock}</td>
-                    <td className="px-4 py-2.5 text-right font-semibold text-gray-900">{roundQty(b.stock - qty)}</td>
+                    {!requestMode && <td className="px-4 py-2.5 text-right font-semibold text-gray-900">{roundQty(b.stock - qty)}</td>}
                   </tr>
                 );
               })}
@@ -86,7 +88,7 @@ export default function PreviewBarangKeluarModal({
                 <td className="px-4 py-2.5 text-right">
                   {roundQty(form.baris.reduce((n, b) => n + (b.itemId !== null ? Number(b.qty) || 0 : 0), 0))}
                 </td>
-                <td colSpan={2} />
+                <td colSpan={requestMode ? 1 : 2} />
               </tr>
             </tfoot>
           </table>

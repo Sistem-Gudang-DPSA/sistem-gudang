@@ -26,6 +26,7 @@ import type {
   ListParams,
   Location,
   MaterialRequestDetail,
+  CreateMaterialRequestInput,
   OutboundListParams,
   OutboundReport,
   OutboundReportParams,
@@ -334,6 +335,10 @@ export function listMaterialRequests(params?: { search?: string; page?: number; 
 
 export function getMaterialRequest(id: number) {
   return apiClient.get<MaterialRequestDetail>(`/api/v1/material-requests/${id}`);
+}
+
+export function createMaterialRequest(input: CreateMaterialRequestInput, idempotencyKey: string) {
+  return apiClient.post<MaterialRequestDetail>("/api/v1/material-requests", input, { "Idempotency-Key": idempotencyKey });
 }
 
 // `ids` (selected rows) makes the backend ignore every other filter.

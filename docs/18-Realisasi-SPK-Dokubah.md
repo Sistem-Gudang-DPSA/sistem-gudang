@@ -22,6 +22,13 @@ Ekspor memakai baris yang dicentang, atau seluruh hasil pencarian dan filter
 jika tidak ada yang dicentang. Sumber datanya tetap `GET /outbound/usage`
 dan `GET /items`; akses endpoint mengikuti permission backend.
 
+## Akses PPIC dan Gudang
+
+Menu **PPIC → Laporan → Realisasi SPK** membuka
+`/dashboard/ppic/laporan/realisasi-spk` dengan permission `report.view`, memakai
+layar yang sama. Menu **Gudang → Laporan → Realisasi SPK** tampil untuk akun
+dengan `dokubah.view`.
+
 ## Latar Belakang
 
 PR #36 menghitung realisasi dari dokubah berstatus `APPROVED`. Modul PPIC belum
