@@ -45,8 +45,8 @@ function rincianTable(mode: Mode, r: RincianSpk, rows: RincianRow[]) {
     };
   }
   return {
-    headers: ['No.', 'Kode Barang', 'Nama Bahan', 'Satuan', 'Kuota', 'Terpakai', 'Sisa Kuota'],
-    body: rows.map((x, i): Cell[] => [i + 1, x.kode, x.nama, x.satuan, x.kuota, x.qty, x.kuota - x.qty]),
+    headers: ['No.', 'Kode Barang', 'Nama Bahan', 'Satuan', 'Terpakai'],
+    body: rows.map((x, i): Cell[] => [i + 1, x.kode, x.nama, x.satuan, x.qty]),
   };
 }
 

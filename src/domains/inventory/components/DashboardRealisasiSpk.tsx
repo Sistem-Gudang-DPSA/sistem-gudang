@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { Filter, Search } from 'lucide-react';
 import { formatRupiah } from '@/domains/ppic/data/dokubah';
 import { toDateRange } from '@/domains/inventory/date';
@@ -26,8 +26,10 @@ const statusBadge = (s: StatusRealisasi | null) => s === null ? <span className=
   </span>
 );
 
+// Layar Gudang, PPIC, dan Purchasing: rincian dibuka di divisi sendiri.
 export default function RealisasiSpk() {
-  return <RealisasiSpkReport />;
+  const pathname = usePathname();
+  return <RealisasiSpkReport rowHref={(id) => `${pathname}/${encodeURIComponent(id)}`} />;
 }
 
 // rowHref: when given, rows are clickable and open the detail page.

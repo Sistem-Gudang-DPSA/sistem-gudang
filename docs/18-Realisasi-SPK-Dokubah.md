@@ -17,7 +17,7 @@ di atas. Kedua URL memerlukan permission `dokubah.view`.
 Menu **Purchasing → Laporan → Realisasi SPK** membuka
 `/dashboard/purchasing/laporan/realisasi-spk` dengan permission `report.view`.
 Route ini me-re-export layar Gudang yang sama, termasuk pencarian, filter,
-centang baris, Export Excel, dan Print PDF. Baris tidak membuka rincian divisi lain.
+centang baris, Export Excel, dan Print PDF.
 Ekspor memakai baris yang dicentang, atau seluruh hasil pencarian dan filter
 jika tidak ada yang dicentang. Sumber datanya tetap `GET /outbound/usage`
 dan `GET /items`; akses endpoint mengikuti permission backend.
@@ -28,6 +28,15 @@ Menu **PPIC → Laporan → Realisasi SPK** membuka
 `/dashboard/ppic/laporan/realisasi-spk` dengan permission `report.view`, memakai
 layar yang sama. Menu **Gudang → Laporan → Realisasi SPK** tampil untuk akun
 dengan `dokubah.view`.
+
+## Kolom Uang dan Rincian
+
+Daftar SPK, termasuk total realisasi, sama untuk semua role. Klik baris membuka
+rincian di divisi sendiri (`.../[id]`). Di rincian, hanya **Keuangan** yang melihat
+kolom uang (anggaran, realisasi, sisa, status, harga satuan, biaya), baik di layar,
+Export Excel, maupun Print PDF. Gudang, PPIC, dan Purchasing hanya melihat kode,
+nama, satuan, dan jumlah terpakai. Penyembunyian ini hanya di FE; response `GET /items` tetap memuat harga
+jika backend mengirimkannya.
 
 ## Latar Belakang
 
