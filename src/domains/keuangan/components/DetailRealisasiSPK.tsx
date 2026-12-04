@@ -24,7 +24,7 @@ const selectClass =
 
 type Mode = 'biaya' | 'material';
 
-// Route: /dashboard/gudang/laporan/realisasi-spk/[id], id = ID dokubah dari daftar.
+// Route: /dashboard/keuangan/laporan/realisasi-spk/[id], id = No. SPK.
 // key={id} membuat ulang komponen saat pindah SPK, sehingga filter mulai dari awal.
 export default function DetailRealisasiSPKPage() {
     const { id: rawId } = useParams<{ id: string }>();
@@ -41,11 +41,11 @@ export function RincianSpkDetail({ noSpk, mode, backHref }: {
     const [itemDipilih, setItemDipilih] = useState(SEMUA);
     const [printError, setPrintError] = useState('');
 
-    // Harga barang hanya dibutuhkan untuk rincian biaya
+    // Master barang untuk kode, nama, satuan, dan harga
     const { data: items, loading: loadingItems, error: errItems } = useApiData(
-        () => (mode === 'biaya' ? loadAllItems() : Promise.resolve([])),
-        `rincian-items|${mode}`,
-        'Gagal memuat harga barang.',
+        loadAllItems,
+        'rincian-items',
+        'Gagal memuat data barang.',
     );
 
     const { data: rincian, loading, error } = useApiData(
@@ -60,19 +60,16 @@ export function RincianSpkDetail({ noSpk, mode, backHref }: {
     // Pengambilan per item, dari transaksi barang keluar SPK ini
     const { data: perItem, loading: loadingPerItem } = useApiData(
         () =>
-            mode === 'biaya' && items
+            items
                 ? loadRincianPerItem(noSpk, items)
                 : Promise.resolve(null),
-        `per-item|${noSpk}|${items ? 'ok' : 'tunggu'}|${mode}`,
+        `per-item|${noSpk}|${items ? 'ok' : 'tunggu'}`,
         'Gagal memuat pengambilan per item.',
     );
 
     const { data: daftarItem } = useApiData(
-        () =>
-            mode === 'biaya'
-                ? loadItemSpk(noSpk)
-                : Promise.resolve([]),
-        `produk-spk|${noSpk}|${mode}`,
+        () => loadItemSpk(noSpk),
+        `produk-spk|${noSpk}`,
         'Gagal memuat daftar item SPK.',
     );
 
@@ -107,7 +104,7 @@ export function RincianSpkDetail({ noSpk, mode, backHref }: {
     }, [daftarItem, perItem]);
 
     const sumberBaris: RincianRow[] = useMemo(() => {
-        if (mode !== 'biaya' || itemDipilih === SEMUA) {
+        if (itemDipilih === SEMUA) {
             return rincian?.rows ?? [];
         }
         if (!perItem) return [];
@@ -132,7 +129,7 @@ export function RincianSpkDetail({ noSpk, mode, backHref }: {
         }
 
         return [];
-    }, [mode, itemDipilih, perItem, rincian]);
+    }, [itemDipilih, perItem, rincian]);
 
     const rows = useMemo(
         () => sumberBaris.filter((r) => !hanyaTerpakai || r.qty > 0),
@@ -147,7 +144,6 @@ export function RincianSpkDetail({ noSpk, mode, backHref }: {
     // Anggaran bisa null; sisa dan status baru dihitung kalau anggaran sudah ada
     const sisa = rincian && rincian.anggaran !== null ? rincian.anggaran - rincian.totalBiaya : null;
     const status = rincian && rincian.anggaran !== null ? statusRealisasi(rincian.anggaran, rincian.totalBiaya) : null;
-    const melebihi = rincian ? rincian.rows.filter((r) => r.qty > r.kuota).length : 0;
 
     const handleExcel = () =>
         rincian && exportRincianExcel(mode, { ...rincian, totalBiaya: totalTampil }, rows);
@@ -175,7 +171,6 @@ export function RincianSpkDetail({ noSpk, mode, backHref }: {
                 ['No. SPK', rincian.noSpk],
                 ['Client', rincian.client],
                 ['Material terpakai', `${rincian.rows.filter((r) => r.qty > 0).length} dari ${rincian.rows.length}`],
-                ['Melebihi kuota', <span key="m" className={melebihi > 0 ? 'text-red-600' : ''}>{melebihi} material</span>],
             ]
         : [];
 
@@ -193,20 +188,18 @@ export function RincianSpkDetail({ noSpk, mode, backHref }: {
 
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex flex-col">
                 <div className="p-5 border-b border-gray-100 bg-gray-50/50 flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-                    {mode === 'biaya' && (
-                        <div className="w-full lg:w-96">
-                            <label className="block text-xs text-gray-600 mb-1">Pilih Item Barang</label>
-                            <SearchableSelect
-                                value={itemDipilih}
-                                onChange={(v) => setItemDipilih(v || SEMUA)}
-                                options={opsiItem}
-                                placeholder="Semua item"
-                                emptyText="Item tidak ditemukan"
-                                aria-label="Pilih Item Barang"
-                                className={selectClass}
-                            />
-                        </div>
-                    )}
+                    <div className="w-full lg:w-96">
+                        <label className="block text-xs text-gray-600 mb-1">Pilih Item Barang</label>
+                        <SearchableSelect
+                            value={itemDipilih}
+                            onChange={(v) => setItemDipilih(v || SEMUA)}
+                            options={opsiItem}
+                            placeholder="Semua item"
+                            emptyText="Item tidak ditemukan"
+                            aria-label="Pilih Item Barang"
+                            className={selectClass}
+                        />
+                    </div>
                     <div className="flex flex-wrap items-center gap-2 ml-auto">
                         <label className="inline-flex items-center gap-2 text-sm text-gray-700 cursor-pointer select-none">
                             <input
@@ -250,18 +243,14 @@ export function RincianSpkDetail({ noSpk, mode, backHref }: {
                                         <th className={`${th} text-right`}>Biaya</th>
                                     </>
                                 ) : (
-                                    <>
-                                        <th className={`${th} text-right`}>Kuota</th>
-                                        <th className={`${th} text-right`}>Terpakai</th>
-                                        <th className={`${th} text-right`}>Sisa Kuota</th>
-                                    </>
+                                    <th className={`${th} text-right`}>Terpakai</th>
                                 )}
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-gray-50">
                             {(memuat || galat || rows.length === 0) && (
                                 <tr>
-                                    <td colSpan={7} className={`px-6 py-10 text-center ${galat ? 'text-red-500' : 'text-gray-400'} ${!memuat && !galat ? 'italic' : ''}`}>
+                                    <td colSpan={mode === 'biaya' ? 7 : 5} className={`px-6 py-10 text-center ${galat ? 'text-red-500' : 'text-gray-400'} ${!memuat && !galat ? 'italic' : ''}`}>
                                         {memuat ? 'Memuat data...' : galat || 'Tidak ada barang untuk SPK ini.'}
                                     </td>
                                 </tr>
@@ -279,13 +268,7 @@ export function RincianSpkDetail({ noSpk, mode, backHref }: {
                                             <td className={`${th} text-right tabular-nums font-semibold text-gray-900`}>{formatRupiah(r.biaya)}</td>
                                         </>
                                     ) : (
-                                        <>
-                                            <td className={`${th} text-right tabular-nums`}>{r.kuota.toLocaleString('id-ID')}</td>
-                                            <td className={`${th} text-right tabular-nums font-semibold`}>{r.qty.toLocaleString('id-ID')}</td>
-                                            <td className={`${th} text-right tabular-nums ${r.kuota - r.qty < 0 ? 'text-red-600 font-semibold' : ''}`}>
-                                                {(r.kuota - r.qty).toLocaleString('id-ID')}
-                                            </td>
-                                        </>
+                                        <td className={`${th} text-right tabular-nums font-semibold`}>{r.qty.toLocaleString('id-ID')}</td>
                                     )}
                                 </tr>
                             ))}
