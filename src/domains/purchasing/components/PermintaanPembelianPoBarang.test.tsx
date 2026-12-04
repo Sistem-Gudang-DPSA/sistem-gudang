@@ -31,7 +31,7 @@ describe('detail permintaan yang dibuka dari PO Barang', () => {
 
     expect(await screen.findByRole('heading', { name: 'Permintaan Pembelian' })).toBeTruthy();
     expect(screen.getByLabelText('Kembali').getAttribute('href')).toBe('/dashboard/purchasing/transaksi/buat-po-barang');
-    expect(screen.getByText('Belum Disetujui')).toBeTruthy();
+    expect(screen.getByText('Menunggu PPIC')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Setuju' })).toBeNull();
   });
 

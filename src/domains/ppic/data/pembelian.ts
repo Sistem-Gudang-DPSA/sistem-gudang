@@ -1,6 +1,10 @@
 import { getApprovalDetail, listApprovals } from '@/domains/ppic/api';
 import type { ApprovalAction, ApprovalRequest, ApprovalStatus, PurchaseRequestItem } from '@/domains/ppic/types';
 
+// Langkah workflow purchase-request di backend (approval_workflow_steps): PPIC lalu Purchasing.
+export const PPIC_STEP = 1;
+export const PURCHASING_STEP = 2;
+
 export type StatusPermintaan = 'Belum Disetujui' | 'Disetujui' | 'Perlu Revisi' | 'Ditolak' | 'Dibatalkan' | 'Menunggu PPIC' | 'Menunggu Purchasing';
 
 export type BarangPermintaan = PurchaseRequestItem;
@@ -45,8 +49,8 @@ export const statusTampilanPermintaan = (status: ApprovalStatus, bagian?: string
 
 export const statusPersetujuanPermintaan = (request: Pick<ApprovalRequest, 'status' | 'currentStepOrder' | 'payload'>): StatusPermintaan =>
   statusTampilanPermintaan(request.status, request.payload?.bagian) === 'approved' ? 'Disetujui'
-    : request.status === 'pending' && request.currentStepOrder === 2 ? 'Menunggu PPIC'
-    : request.status === 'pending' && request.currentStepOrder === 3 ? 'Menunggu Purchasing'
+    : request.status === 'pending' && request.currentStepOrder === PPIC_STEP ? 'Menunggu PPIC'
+    : request.status === 'pending' && request.currentStepOrder === PURCHASING_STEP ? 'Menunggu Purchasing'
       : STATUS_LABEL[request.status];
 
 const toPermintaan = (req: ApprovalRequest): PermintaanPembelian => {
@@ -80,7 +84,7 @@ export const fetchPermintaanList = async ({ page = 1, search = '', sortBy, sortD
 export const fetchPermintaan = async (id: string): Promise<PermintaanPembelian> => {
   const { request, actions } = await getApprovalDetail(id);
   const riwayat = actions.map((action) => action.action === 'approved' && /^Auto-approved:\s*requester's own domain\.?$/i.test(action.note?.trim() ?? '')
-    ? action.stepOrder === 2 || isPemohonPpic(request.payload?.bagian)
+    ? action.stepOrder === PPIC_STEP || isPemohonPpic(request.payload?.bagian)
       ? { ...action, note: 'Permintaan dibuat dan disetujui otomatis oleh PPIC.' }
       : { ...action, action: 'submitted', note: 'Pengajuan permintaan oleh pemohon.' }
     : action);
