@@ -294,7 +294,7 @@ export function DaftarPermintaanPembelian({ basePath = permintaan_pembelian_path
               <p><span className="text-gray-500 inline-block w-40">Nama</span>{detail.payload.namaPemohon ?? detail.requester?.name ?? '-'}</p>
               <p><span className="text-gray-500 inline-block w-40">Jabatan</span>{detail.payload.jabatan ?? detail.requester?.position ?? '-'}</p>
               <p><span className="text-gray-500 inline-block w-40">Tanggal Pengajuan</span>{displayDate(detail.payload.tanggalPengajuan ?? detail.createdAt)}</p>
-              <p><span className="text-gray-500 inline-block w-40">Status</span>{STATUS_LABEL[statusTampilanPermintaan(detail.status, detail.payload.bagian ?? detail.requester?.department ?? undefined)].label}</p>
+              <p><span className="text-gray-500 inline-block w-40">Status</span>{STATUS_LABEL[detail.status === 'pending' && detail.currentStepOrder === PURCHASING_STEP ? 'approved' : statusTampilanPermintaan(detail.status, detail.payload.bagian ?? detail.requester?.department ?? undefined)].label}</p>
               <p><span className="text-gray-500 inline-block w-40">Periode</span>{detail.payload.periode || '-'}</p>
               <p><span className="text-gray-500 inline-block w-40">Status Pembelian</span>{purchaseLabel(detail)}</p>
               {detail.payload.notes && <p><span className="text-gray-500 inline-block w-40">Catatan</span>{detail.payload.notes}</p>}
