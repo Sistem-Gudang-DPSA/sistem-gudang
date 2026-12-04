@@ -5,7 +5,7 @@ import RekapPembelianPurchasing from '@/domains/purchasing/components/RekapPembe
 import RekapPembelianPpic from '@/domains/ppic/components/RekapPembelian';
 
 const request = (id: number) => ({
-  id, type: 'purchase-request', status: 'approved', currentStepOrder: 3, createdAt: '2026-01-01T00:00:00Z',
+  id, type: 'purchase-request', status: 'approved', currentStepOrder: 2, createdAt: '2026-01-01T00:00:00Z',
   payload: { bagian: 'Gudang', namaPemohon: 'A', tanggalPengajuan: '2026-01-01', items: [] },
 });
 const po = (id: number, status: string, approvalRequestId: number) => ({ id, nomorPo: `PO-${id}`, status, approvalRequestId });

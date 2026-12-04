@@ -364,7 +364,7 @@ describe('purchase status and edit links', () => {
     ['PPIC', DaftarPermintaanPembelianReview],
     ['Gudang', PermintaanPembelianGudang],
   ])('permintaan buatan PPIC yang sudah masuk Purchasing tampil Disetujui di daftar %s', async (_division, Component) => {
-    const request = row(1, 'pending', { currentStepOrder: 3, purchaseStatus: 'NOT_PURCHASED' });
+    const request = row(1, 'pending', { currentStepOrder: 2, purchaseStatus: 'NOT_PURCHASED' });
     request.payload.bagian = 'PPIC';
     const api = installFakeApi({ 'GET /api/v1/approvals': paged([request]) });
     render(withUser(<Component />, ['purchase-request.create']));
@@ -374,7 +374,7 @@ describe('purchase status and edit links', () => {
     expect(api.calls('POST /api/v1/approvals/1/approve')).toHaveLength(0);
   });
 
-  it.each([['PPIC', 1], ['PPIC', 2], [' ppic ', 2], ['PPIC', undefined]] as const)('langsung menampilkan permintaan %s sebagai Disetujui walaupun tahap backend masih %s', async (bagian, currentStepOrder) => {
+  it.each([['PPIC', 1], ['PPIC', 2], [' ppic ', 1], ['PPIC', undefined]] as const)('langsung menampilkan permintaan %s sebagai Disetujui walaupun tahap backend masih %s', async (bagian, currentStepOrder) => {
     const request = row(1, 'pending', { currentStepOrder });
     request.payload.bagian = bagian;
     const api = installFakeApi({ 'GET /api/v1/approvals': paged([request]) });
@@ -385,7 +385,7 @@ describe('purchase status and edit links', () => {
   });
 
   it.each(['Gudang', 'Gudang Bahan Baku', 'PPIC Lain', ''])('tetap menampilkan Diajukan untuk pengaju %s yang belum disetujui PPIC', async (bagian) => {
-    const request = row(1, 'pending', { currentStepOrder: 2 });
+    const request = row(1, 'pending', { currentStepOrder: 1 });
     request.payload.bagian = bagian;
     installFakeApi({ 'GET /api/v1/approvals': paged([request]) });
     render(withUser(<DaftarPermintaanPembelianReview />, ['purchase-request.approve']));
@@ -394,7 +394,7 @@ describe('purchase status and edit links', () => {
   });
 
   it.each([['rejected', 'Ditolak'], ['revision_requested', 'Perlu Revisi'], ['cancelled', 'Dibatalkan']])('mempertahankan status %s pada permintaan PPIC', async (status, label) => {
-    const request = row(1, status, { currentStepOrder: 2 });
+    const request = row(1, status, { currentStepOrder: 1 });
     request.payload.bagian = 'PPIC';
     installFakeApi({ 'GET /api/v1/approvals': paged([request]) });
     render(withUser(<DaftarPermintaanPembelianReview />, ['purchase-request.create']));
@@ -403,7 +403,7 @@ describe('purchase status and edit links', () => {
   });
 
   it('menampilkan Disetujui secara konsisten di daftar dan modal detail', async () => {
-    const request = row(1, 'pending', { currentStepOrder: 2 });
+    const request = row(1, 'pending', { currentStepOrder: 1 });
     request.payload.bagian = 'PPIC';
     installFakeApi({ 'GET /api/v1/approvals': paged([request]) });
     render(withUser(<DaftarPermintaanPembelianPPIC />, ['approval.view']));

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useCan } from '@/domains/auth/user-context';
 import { ApiError } from '@/shared/lib/api-client';
 import { approveApproval, rejectApproval, requestApprovalRevision } from '../api';
-import { isPemohonPpic, type PermintaanPembelian } from '../data/pembelian';
+import { isPemohonPpic, PPIC_STEP, PURCHASING_STEP, type PermintaanPembelian } from '../data/pembelian';
 
 const buttonClass = 'min-w-24 px-8 py-2.5 bg-[#FF8A00] text-white font-semibold rounded-xl hover:bg-orange-600 shadow-sm shadow-orange-500/20 transition-all text-sm text-center disabled:opacity-50';
 const ghostClass = 'min-w-24 px-8 py-2.5 border border-gray-300 text-gray-800 font-semibold rounded-xl hover:bg-gray-50 transition-all text-sm disabled:opacity-50';
@@ -19,8 +19,8 @@ export default function AksiPersetujuanPembelian({ permintaan, reload, tahap }: 
 
   if (tahap === 'ppic' && permintaan.statusApi === 'pending' && isPemohonPpic(permintaan.bagian)) return <p className="text-sm text-gray-600">Permintaan dibuat PPIC dan disetujui otomatis.</p>;
   if (permintaan.statusApi !== 'pending') return <p className="text-sm text-gray-600">Status permintaan: <span className="font-bold text-gray-900">{permintaan.status}</span></p>;
-  const step = tahap === 'ppic' ? 2 : 3;
-  if (permintaan.currentStepOrder !== step) return <p className="text-sm text-gray-600">{permintaan.currentStepOrder === 3 ? 'Menunggu persetujuan Purchasing.' : 'Menunggu persetujuan PPIC.'}</p>;
+  const step = tahap === 'ppic' ? PPIC_STEP : PURCHASING_STEP;
+  if (permintaan.currentStepOrder !== step) return <p className="text-sm text-gray-600">{permintaan.currentStepOrder === PURCHASING_STEP ? 'Menunggu persetujuan Purchasing.' : 'Menunggu persetujuan PPIC.'}</p>;
   if (!canApprove) return <p className="text-sm text-gray-600">Anda tidak memiliki izin menyetujui permintaan pembelian.</p>;
 
   const jalankan = async (aksi: () => Promise<unknown>) => {

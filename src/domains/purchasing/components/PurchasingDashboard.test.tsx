@@ -28,7 +28,7 @@ const section = () => screen.getByRole("heading", { name: "Perlu Tindakan" }).pa
 
 describe("Dashboard Purchasing: Perlu Tindakan", () => {
   it("hanya menampilkan permintaan yang sudah disetujui PPIC dan menunggu Purchasing", async () => {
-    setup([approval(1, 1), approval(2, 2), approval(3, 3), approval(4, 3, "approved"), approval(5, 3, "rejected")]);
+    setup([approval(1, 1), approval(2, 1), approval(3, 2), approval(4, 2, "approved"), approval(5, 2, "rejected")]);
     expect(await screen.findByText("Bagian 3")).toBeTruthy();
     expect(screen.getByText("Siap Diproses")).toBeTruthy();
     expect(screen.queryByText("Menunggu Persetujuan")).toBeNull();
@@ -38,8 +38,8 @@ describe("Dashboard Purchasing: Perlu Tindakan", () => {
 
   it("membaca halaman berikutnya sebelum membatasi daftar menjadi lima permintaan Purchasing", async () => {
     const rows = [
-      ...Array.from({ length: 100 }, (_, i) => approval(i + 1, 2)),
-      ...Array.from({ length: 7 }, (_, i) => approval(i + 101, 3)),
+      ...Array.from({ length: 100 }, (_, i) => approval(i + 1, 1)),
+      ...Array.from({ length: 7 }, (_, i) => approval(i + 101, 2)),
     ];
     const api = setup(rows);
     await screen.findByText("Bagian 101");
@@ -52,7 +52,7 @@ describe("Dashboard Purchasing: Perlu Tindakan", () => {
   });
 
   it("menampilkan keadaan kosong jika semua permintaan masih menunggu PPIC", async () => {
-    setup([approval(1, 2)]);
+    setup([approval(1, 1)]);
     expect(await screen.findByText("Tidak ada permintaan pembelian yang sudah disetujui PPIC dan siap diproses Purchasing.")).toBeTruthy();
     expect(within(section()).queryByRole("link", { name: "Tinjau" })).toBeNull();
   });
