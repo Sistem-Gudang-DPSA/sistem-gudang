@@ -36,7 +36,7 @@ File ini adalah satu-satunya acuan aturan. `CLAUDE.md` dan `GEMINI.md` hanya men
 ## Isi diff
 
 - Satu PR untuk satu tujuan. Fitur, perbaikan bug, refactor, dan format ulang tidak boleh dicampur dalam satu commit atau PR.
-- Jangan format ulang berkas yang sedang diubah. Ini mencakup ganti tanda kutip, pecah atau gabung JSX, urutan state, dan hapus komentar. Prettier belum dipakai dan akan dijalankan sekali di akhir (`docs/15-Catatan-Refactoring.md`).
+- Jangan format ulang berkas yang sedang diubah. Ini mencakup ganti tanda kutip, pecah atau gabung JSX, urutan state, dan hapus komentar. Prettier belum dipakai dan akan dijalankan sekali di akhir, lihat `docs/02-Struktur-dan-Konvensi.md` bagian Format Kode.
 - Sebelum push, baca `git diff dev` baris per baris. Setiap baris yang berubah harus bisa dijelaskan oleh tujuan PR. Baris yang tidak bisa dijelaskan harus dikembalikan.
 - Hati-hati saat menyalin dari layar divisi lain. Sesuaikan nilai yang khusus divisi, seperti `?from=<divisi>`, path `/dashboard/<divisi>/...`, dan permission. Nilai yang ikut tersalin akan mengarahkan pengguna ke divisi yang salah.
 
@@ -59,7 +59,7 @@ Cek `src/shared` dan layar kembar di divisi lain sebelum menulis kode baru. Jang
 ## Test dan docs
 
 - Fitur atau layar baru wajib punya test, termasuk layar kembar di divisi kedua. Minimal uji permission tombol dan link navigasi khusus divisi.
-- Perubahan perilaku wajib memperbarui guide terkait di `docs/` dalam PR yang sama. Tulis keadaan sekarang, bukan catatan perubahan. Endpoint baru yang dipakai ditulis di docs integrasinya.
+- Perubahan perilaku wajib memperbarui guide terkait di `docs/` dalam PR yang sama. Tulis keadaan sekarang, bukan catatan perubahan. Endpoint baru cukup dicatat di spec backend. Cara FE terhubung ke BE dijelaskan di `docs/01-Koneksi-ke-BE.md`.
 
 ## Checklist sebelum PR
 

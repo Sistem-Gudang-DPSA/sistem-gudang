@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const ROOT = process.cwd();
-const spec = JSON.parse(readFileSync(join(ROOT, "docs/api-1.json"), "utf8")) as { paths: Record<string, Record<string, unknown>> };
+const spec = JSON.parse(readFileSync(join(ROOT, "docs/openapi.json"), "utf8")) as { paths: Record<string, Record<string, unknown>> };
 
 const walk = (dir: string): string[] =>
   readdirSync(dir).flatMap((f) => {
@@ -48,9 +48,12 @@ const UNUSED_ALLOWLIST: Record<string, string> = {
   "post /api/v1/items/categories": "no add-new-option UI yet, the item form only picks from the list",
   "post /api/v1/items/units": "no add-new-option UI yet, the item form only picks from the list",
   "get /health": "infra health check, not an FE call",
+  "get /api/v1/superadmin/users/{param}": "not needed yet (user list row used for detail)",
+  "get /api/v1/inbound/qc-returns": "QC return list not built in FE yet",
+  "get /api/v1/inbound/qc-returns/{param}": "QC return detail not built in FE yet",
 };
 
-describe("FE api calls vs docs/api-1.json", () => {
+describe("FE api calls vs docs/openapi.json", () => {
   it("extracts calls", () => expect(calls.length).toBeGreaterThan(40));
   it("every call exists in contract", () => {
     expect(calls.filter((c) => !contract.has(`${c.method} ${normSpec(c.path)}`)).map((c) => `${c.method.toUpperCase()} ${c.path}`)).toEqual([]);
