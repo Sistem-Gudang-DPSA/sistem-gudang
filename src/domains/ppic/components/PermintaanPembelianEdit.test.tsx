@@ -37,7 +37,7 @@ describe('purchase request edit routes', () => {
     });
     render(withUser(<Page />, ['purchase-request.create']));
     expect(screen.getByRole('status').textContent).toBe('Memuat data...');
-    expect(await screen.findByRole('heading', { name: 'Edit Permintaan Pembelian' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'EDIT PERMINTAAN PEMBELIAN' })).toBeTruthy();
     expect((screen.getByLabelText('Nama pemohon') as HTMLInputElement).value).toBe('Fauzi');
     expect((screen.getByLabelText('Nama Barang baris 1') as HTMLInputElement).value).toBe('Paku');
     expect((screen.getByLabelText('QTY baris 1') as HTMLInputElement).value).toBe('5');

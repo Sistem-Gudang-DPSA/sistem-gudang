@@ -101,7 +101,7 @@ export default function ItemReceiptDetail() {
         <ArrowLeft className="h-4 w-4" />
         Kembali ke Data Barang
       </Link>
-      <h1 className="mb-2 text-2xl md:text-3xl font-bold tracking-tight text-gray-900">Detail Barang</h1>
+      <h1 className="mb-2 text-xl font-bold tracking-tight text-gray-900 uppercase">DETAIL BARANG</h1>
       <p className="mb-6 text-sm text-gray-500">Riwayat penerimaan material berdasarkan tanggal masuk dan supplier.</p>
       {!canView ? <p role="alert">Anda tidak memiliki izin melihat detail barang.</p> : !validId ? <p role="alert">ID barang tidak valid.</p> : <ReceiptDetail key={itemId} itemId={itemId} />}
     </div>

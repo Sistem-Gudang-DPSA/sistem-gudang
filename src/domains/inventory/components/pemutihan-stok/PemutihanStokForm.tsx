@@ -101,7 +101,7 @@ function FormBody({ detail }: { detail: StockReconciliationDetail | null }) {
       <Link href="/dashboard/ppic/transaksi/pemutihan-stok" className="mb-6 inline-flex items-center gap-2 text-sm font-medium text-gray-600 hover:text-gray-900"><ArrowLeft className="h-4 w-4" />Kembali ke Pemutihan Stok</Link>
       <div className="rounded-2xl border border-gray-100 bg-white shadow-sm overflow-hidden">
         <div className="p-6">
-          <h1 className="text-2xl font-bold text-gray-900">{editing ? 'Edit Draft Pemutihan' : 'Buat Pemutihan Stok'}</h1>
+          <h1 className="text-xl font-bold text-gray-900 uppercase">{editing ? 'EDIT DRAFT PEMUTIHAN' : 'BUAT PEMUTIHAN STOK'}</h1>
           <p className="mt-2 text-sm text-gray-500">Angka sistem hanya untuk review PPIC. Sesuaikan jumlah fisik sebelum posting.</p>
           <div className="mt-4 flex flex-wrap items-end gap-3">
             <label className="flex flex-col gap-1 text-sm text-gray-600">Bulan

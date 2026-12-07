@@ -387,7 +387,7 @@ export default function UserManagementPage() {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-800 tracking-tight">Kelola Data User</h1>
+          <h1 className="text-xl font-bold text-gray-800 tracking-tight uppercase">KELOLA DATA USER</h1>
           <p className="text-gray-500 text-sm mt-1">Manajemen akun pengguna dan hak akses sistem.</p>
         </div>
         {canCreate && <button

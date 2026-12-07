@@ -60,7 +60,7 @@ export default function DaftarProyekPage() {
       {/* Header Judul */}
       <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 tracking-tight">Daftar Proyek</h1>
+          <h1 className="text-xl font-bold text-gray-900 tracking-tight uppercase">DAFTAR PROYEK</h1>
           <p className="text-sm text-gray-500 mt-1">
             Daftar proyek yang tersedia.
           </p>

@@ -97,7 +97,7 @@ function PageHeader() {
       <Link href={penawaranBasePath(usePathname())} aria-label="Kembali ke Estimasi Penawaran Harga" className="text-gray-800 hover:opacity-70 transition-opacity">
         <ArrowLeft className="w-5 h-5" strokeWidth={2.5} />
       </Link>
-      <h1 className="text-[18px] font-extrabold text-black tracking-wide">Estimasi Penawaran Harga</h1>
+      <h1 className="text-xl font-extrabold text-black tracking-wide uppercase">ESTIMASI PENAWARAN HARGA</h1>
     </div>
   );
 }

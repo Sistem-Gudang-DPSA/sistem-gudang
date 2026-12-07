@@ -209,7 +209,7 @@ export default function RekapMutasiBarang() {
     <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 pb-10">
       {/* Header */}
       <div className="flex items-center gap-3 mb-6">
-        <h1 className="text-[18px] font-extrabold text-black tracking-wide">Rekap Mutasi Barang</h1>
+        <h1 className="text-xl font-extrabold text-black tracking-wide uppercase">REKAP MUTASI BARANG</h1>
       </div>
 
       {/* Kontainer konten */}

@@ -70,7 +70,7 @@ export default function PPICDashboard() {
   return (
     <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="mb-8">
-        <h1 className="text-3xl font-bold tracking-tight text-gray-900 mb-2">Dashboard PPIC</h1>
+        <h1 className="text-xl font-bold tracking-tight text-gray-900 mb-2 uppercase">DASHBOARD PPIC</h1>
         <p className="text-gray-500">Pantau dokumen perubahan, SPK internal, permintaan pembelian, dan penawaran harga.</p>
       </div>
 

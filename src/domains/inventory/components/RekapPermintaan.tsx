@@ -2,7 +2,7 @@
 
 import { escapeHtml } from '@/shared/lib/escape-html';
 import React, { useState } from 'react';
-import { Search, Eye, Loader2, AlertCircle } from 'lucide-react';
+import { Search, Eye, Loader2, AlertCircle, Inbox, X } from 'lucide-react';
 import { exportRequestsReport, getMaterialRequest, getRequestsReport } from '@/domains/inventory/api';
 import { displayDate, monthStart, todayIso } from '@/domains/inventory/date';
 import type { MaterialRequestDetail, MaterialRequestStatus } from '@/domains/inventory/types';
@@ -14,8 +14,18 @@ import { REQUEST_STATUS as STATUS_LABEL } from '@/domains/inventory/status';
 import { ExportExcellButton, PrintPdfButton } from '@/shared/components/Tombol';
 import SortableTh, { useSort } from '@/shared/components/SortableTh';
 import { cetakHtml } from '@/shared/lib/print-html';
+import Modal from '@/shared/components/Modal';
 
 const PAGE_SIZE = 20;
+
+function DetailRow({ label, children }: { label: string; children: React.ReactNode }) {
+    return (
+        <div className="flex items-start justify-between gap-4 py-2.5 border-b border-gray-100 last:border-b-0">
+            <span className="text-gray-500 shrink-0">{label}</span>
+            <div className="text-right">{children}</div>
+        </div>
+    );
+}
 
 
 export default function RekapPermintaan(){
@@ -151,163 +161,190 @@ export default function RekapPermintaan(){
         }
         };
 
-    return(
-        <div className='animate-in fade-in slide-in-from-bottom-4 duration-500 pb-10'>
-            <div className='flex flex-col justify-start mb-8 gap-2'>
-                <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-gray-900 mb-1 uppercase">REKAP PERMINTAAN</h1>
-                <p className="text-gray-500 text-sm">Kelola pengajuan permintaan pengeluaran bahan & barang dari gudang.</p>
+    return (
+        <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 pb-10 space-y-6">
+            <div>
+                <h1 className="text-xl font-bold tracking-tight text-gray-900 uppercase">REKAP PERMINTAAN</h1>
+                <p className="text-gray-500 text-sm mt-1">Kelola pengajuan permintaan pengeluaran bahan &amp; barang dari gudang.</p>
             </div>
 
-            <div className="flex flex-wrap justify-between items-center bg-white p-4 border border-gray-200 rounded-lg shadow-sm gap-4 mt-5 print:hidden">
-                <div className="flex flex-wrap gap-3 items-center">
-                    <div>
-                        <label className="block text-xs text-black mb-1">Cari Permintaan</label>
-                        <span className="relative flex items-center w-100">
-                            <input
-                            type="text"
-                            placeholder="Cari SPK, Proyek, Tukang"
-                            value={searchQuery}
-                            maxLength={100}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            className="border border-gray-300 rounded-md pl-3 pr-10 py-1.5 text-sm w-full bg-white text-black placeholder:text-gray focus:outline-none focus:ring-2 focus:ring-blue-500"
-                            />
-                            <button className="absolute right-2 flex items-center justify-center">
-                                <Search className="text-black w-4 h-4" />
-                            </button>
-                        </span>
-                    </div>
+            <div className="bg-white border border-gray-100 rounded-2xl shadow-sm overflow-hidden">
+                <div className="p-4 sm:p-5 border-b border-gray-100 bg-gray-50/50 flex flex-col lg:flex-row lg:items-end justify-between gap-4 print:hidden">
+                    <div className="flex flex-wrap gap-3 items-end">
+                        <div>
+                            <label className="block text-xs font-medium text-gray-600 mb-1.5">Cari Permintaan</label>
+                            <div className="relative flex items-center w-64 sm:w-72">
+                                <Search className="w-4 h-4 text-gray-400 absolute left-3 pointer-events-none" />
+                                <input
+                                    type="text"
+                                    placeholder="Cari SPK, Proyek, Tukang"
+                                    value={searchQuery}
+                                    maxLength={100}
+                                    onChange={(e) => setSearchQuery(e.target.value)}
+                                    className="border border-gray-200 rounded-xl pl-9 pr-8 py-2 text-sm w-full bg-white text-gray-800 placeholder:text-gray-400 shadow-xs focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                                />
+                                {searchQuery && (
+                                    <button
+                                        type="button"
+                                        aria-label="Hapus pencarian"
+                                        onClick={() => setSearchQuery('')}
+                                        className="absolute right-2.5 text-gray-400 hover:text-gray-600"
+                                    >
+                                        <X className="w-3.5 h-3.5" />
+                                    </button>
+                                )}
+                            </div>
+                        </div>
 
-                    <div>
-                        <label className="block text-xs text-black mb-1">Status Permintaan</label>
-                        <select
-                        value={filterStatus}
-                        onChange={(e) => setFilterStatus(e.target.value as 'ALL' | MaterialRequestStatus)}
-                        className="border border-gray-300 rounded-md px-3 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-blue-500c text-black"
-                        >
-                        <option value="ALL" className='text-black'>Semua Status</option>
-                        <option value="SELESAI" className='text-black'>Selesai</option>
-                        <option value="PROSES" className='text-black'>Menunggu Proses</option>
-                        <option value="PENDING" className='text-black'>Menunggu PPIC</option>
-                        </select>
-                    </div>
+                        <div>
+                            <label className="block text-xs font-medium text-gray-600 mb-1.5">Status Permintaan</label>
+                            <select
+                                value={filterStatus}
+                                onChange={(e) => setFilterStatus(e.target.value as 'ALL' | MaterialRequestStatus)}
+                                className="border border-gray-200 rounded-xl px-3 py-2 text-sm bg-white text-gray-800 shadow-xs focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                            >
+                                <option value="ALL">Semua Status</option>
+                                <option value="SELESAI">Selesai</option>
+                                <option value="PROSES">Menunggu Proses</option>
+                                <option value="PENDING">Menunggu PPIC</option>
+                            </select>
+                        </div>
 
-                    <div>
-                        <label className="block text-xs text-black mb-1">Periode Tanggal</label>
-                        <div className="flex gap-2 items-center">
-                        <input
-                            type="date"
-                            value={startDate}
-                            onChange={(e) => setStartDate(e.target.value)}
-                            className="border border-gray-300 rounded-md px-2 py-1 text-sm bg-white text-black"
-                        />
-                        <span className="text-xs text-black font-medium">s/d</span>
-                        <input
-                            type="date"
-                            value={endDate}
-                            onChange={(e) => setEndDate(e.target.value)}
-                            className="border border-gray-300 rounded-md px-2 py-1 text-sm bg-white text-black"
-                        />
+                        <div>
+                            <label className="block text-xs font-medium text-gray-600 mb-1.5">Periode Tanggal</label>
+                            <div className="flex items-center gap-2 bg-white border border-gray-200 rounded-xl px-2.5 py-1.5 shadow-xs focus-within:ring-2 focus-within:ring-blue-500/20 focus-within:border-blue-500">
+                                <input
+                                    type="date"
+                                    value={startDate}
+                                    onChange={(e) => setStartDate(e.target.value)}
+                                    className="text-sm bg-transparent text-gray-700 focus:outline-none"
+                                />
+                                <span className="text-xs text-gray-400 font-medium">s/d</span>
+                                <input
+                                    type="date"
+                                    value={endDate}
+                                    onChange={(e) => setEndDate(e.target.value)}
+                                    className="text-sm bg-transparent text-gray-700 focus:outline-none"
+                                />
+                            </div>
                         </div>
                     </div>
-                </div>
-            </div>
 
-            <div className="overflow-x-auto border border-gray-200 rounded-lg bg-white shadow-sm mt-5">
-                <div className="flex gap-2 items-end justify-between">
-                    <div className="flex gap-2 items-end m-2">
-                        <p className="text-xs font-semibold text-gray-500 uppercase m-2">
-                            Tabel Rekap Permintaan Barang{anySelected ? ` (${selected.size} dipilih)` : ''}
-                        </p>
-                    </div>
-                    <div className="flex gap-2 items-end m-2 print:hidden">
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {anySelected && (
+                            <button
+                                type="button"
+                                onClick={() => setSelected(new Set())}
+                                className="text-xs font-semibold text-orange-600 bg-orange-50 hover:bg-orange-100 px-3 py-1.5 rounded-lg transition-colors"
+                            >
+                                {selected.size} dipilih · Reset
+                            </button>
+                        )}
                         <ExportExcellButton onClick={handleExport} disabled={exporting || loading || rows.length === 0} />
                         <PrintPdfButton onClick={handlePrintPdf} disabled={loading || rows.length === 0} />
                     </div>
                 </div>
-                {actionError && <p className="px-4 pb-2 text-sm text-red-500">{actionError}</p>}
-                <table className="min-w-full divide-y divide-gray-200 text-sm">
-                    <thead className="bg-gray-100 font-semibold text-gray-700">
-                        <tr>
-                        <th className="px-4 py-3 text-center w-12">No</th>
-                        <SortableTh label="Tgl Permintaan" sortKey="requestDate" sort={sort} onSort={toggle} className="px-4 py-3" align="left" />
-                        <SortableTh label="SPK" sortKey="spk" sort={sort} onSort={toggle} className="px-4 py-3" align="left" />
-                        <SortableTh label="Nama Klien" sortKey="clientName" sort={sort} onSort={toggle} className="px-4 py-3" align="left" />
-                        <SortableTh label="Item Produksi" sortKey="productionItem" sort={sort} onSort={toggle} className="px-4 py-3" align="right" />
-                        <SortableTh label="Group Tukang" sortKey="toolGroup" sort={sort} onSort={toggle} className="px-4 py-3" align="center" />
-                        <SortableTh label="Status" sortKey="status" sort={sort} onSort={toggle} className="px-4 py-3" align="center" />
-                        <th className="px-4 py-3 text-center print:hidden">Aksi</th>
-                        <th className="flex px-4 py-3 text-center print:hidden">
-                            <div className="flex items-center justify-center">Check
-                                <input type="checkbox" checked={allSelected} onChange={toggleAll} className="ml-2 w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500" />
-                            </div>
-                        </th>
-                        </tr>
-                    </thead>
-                    <tbody className="divide-y divide-gray-200">
-                        {loading ? (
-                        <tr>
-                            <td colSpan={9} className="px-4 py-8 text-center text-gray-500">
-                            <div className="flex items-center justify-center gap-2">
-                                <Loader2 className="w-5 h-5 animate-spin text-blue-600" />
-                                <span>Memuat data rekap permintaan...</span>
-                            </div>
-                            </td>
-                        </tr>
-                        ) : error ? (
-                        <tr>
-                            <td colSpan={9} className="px-4 py-8 text-center text-red-500">
-                            <div className="flex flex-col items-center justify-center gap-2">
-                                <AlertCircle className="w-6 h-6 text-red-500" />
-                                <span className="font-semibold">{error}</span>
-                            </div>
-                            </td>
-                        </tr>
-                        ) : rows.length === 0 ? (
-                        <tr>
-                            <td colSpan={9} className="px-4 py-8 text-center text-gray-500">
-                            Tidak ada data permintaan ditemukan.
-                            </td>
-                        </tr>
-                        ) : (
-                        rows.map((item, index) => (
-                            <tr
-                                key={item.id}
-                                className={`hover:bg-gray-50 transition-colors ${anySelected && !selected.has(item.id) ? 'print:hidden' : ''}`}
-                            >
-                            <td className="px-4 py-3 text-center text-gray-500">{(page - 1) * PAGE_SIZE + index + 1}</td>
-                            <td className="px-4 py-3 text-gray-700 font-medium">{displayDate(item.requestDate)}</td>
-                            <td className="px-4 py-3 font-mono font-semibold text-blue-600">{item.spk}</td>
-                            <td className="px-4 py-3 text-gray-900">{item.clientName}</td>
-                            <td className="px-4 py-3 text-right text-gray-700">
-                                {item.productionItem}
-                                <span className="block text-xs text-gray-400">{item.lineCount} barang</span>
-                            </td>
-                            <td className="px-4 py-3 text-center text-gray-700">{item.toolGroup}</td>
-                            <td className="px-4 py-3 text-center">
-                                <StatusBadge tone={STATUS_LABEL[item.status].tone}>{STATUS_LABEL[item.status].label}</StatusBadge>
-                            </td>
-                            <td className="px-4 py-3 text-center print:hidden">
-                                <button
-                                onClick={() => openDetail(item.id)}
-                                className="flex-1 lg:flex-none flex items-center justify-center gap-2 text-blue-600 hover:text-blue-800 font-medium text-xs bg-blue-50 hover:bg-blue-100 px-2.5 py-1.5 rounded border border-blue-200 transition-colors"
-                                >
-                                <Eye className='h-4 w-4'></Eye>
-                                <span>View Detail</span>
-                                </button>
-                            </td>
-                            <td className="px-4 py-3 text-center print:hidden">
-                                <input
-                                    type="checkbox"
-                                    checked={selected.has(item.id)}
-                                    onChange={() => toggleRow(item.id)}
-                                    className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                                />
-                            </td>
+
+                {actionError && (
+                    <div role="alert" className="mx-5 mt-4 p-3 rounded-xl bg-red-50 border border-red-100 text-sm text-red-600 flex items-center gap-2">
+                        <AlertCircle className="w-4 h-4 shrink-0" />
+                        <span>{actionError}</span>
+                    </div>
+                )}
+
+                <div className="overflow-x-auto">
+                    <table className="min-w-full divide-y divide-gray-100 text-sm">
+                        <thead className="bg-gray-50/95 text-xs font-semibold uppercase tracking-wider text-gray-500 border-b border-gray-100">
+                            <tr>
+                                <th className="px-4 py-3 text-center w-12">No</th>
+                                <SortableTh label="Tgl Permintaan" sortKey="requestDate" sort={sort} onSort={toggle} className="px-4 py-3" align="left" />
+                                <SortableTh label="SPK" sortKey="spk" sort={sort} onSort={toggle} className="px-4 py-3" align="left" />
+                                <SortableTh label="Nama Klien" sortKey="clientName" sort={sort} onSort={toggle} className="px-4 py-3" align="left" />
+                                <SortableTh label="Item Produksi" sortKey="productionItem" sort={sort} onSort={toggle} className="px-4 py-3" align="right" />
+                                <SortableTh label="Group Tukang" sortKey="toolGroup" sort={sort} onSort={toggle} className="px-4 py-3" align="center" />
+                                <SortableTh label="Status" sortKey="status" sort={sort} onSort={toggle} className="px-4 py-3" align="center" />
+                                <th className="px-4 py-3 text-center print:hidden">Aksi</th>
+                                <th className="px-4 py-3 text-center print:hidden">
+                                    <label className="inline-flex items-center justify-center gap-1.5 cursor-pointer">
+                                        <span>Check</span>
+                                        <input type="checkbox" checked={allSelected} onChange={toggleAll} className="w-4 h-4 accent-[#FF8A00] rounded cursor-pointer" />
+                                    </label>
+                                </th>
                             </tr>
-                        ))
-                        )}
-                    </tbody>
-                </table>
+                        </thead>
+                        <tbody className="divide-y divide-gray-100 bg-white">
+                            {loading ? (
+                            <tr>
+                                <td colSpan={9} className="px-4 py-12 text-center text-gray-500">
+                                <div className="flex items-center justify-center gap-2.5">
+                                    <Loader2 className="w-5 h-5 animate-spin text-blue-600" />
+                                    <span>Memuat data rekap permintaan...</span>
+                                </div>
+                                </td>
+                            </tr>
+                            ) : error ? (
+                            <tr>
+                                <td colSpan={9} className="px-4 py-12 text-center text-red-500">
+                                <div className="flex flex-col items-center justify-center gap-2">
+                                    <AlertCircle className="w-6 h-6 text-red-500" />
+                                    <span className="font-semibold">{error}</span>
+                                </div>
+                                </td>
+                            </tr>
+                            ) : rows.length === 0 ? (
+                            <tr>
+                                <td colSpan={9} className="px-4 py-14 text-center">
+                                    <div className="flex flex-col items-center justify-center gap-2">
+                                        <div className="w-12 h-12 rounded-full bg-gray-100 text-gray-400 flex items-center justify-center">
+                                            <Inbox className="w-6 h-6" />
+                                        </div>
+                                        <p className="text-sm font-medium text-gray-700">Tidak ada data permintaan ditemukan.</p>
+                                        <p className="text-xs text-gray-400">Coba ubah periode tanggal, status, atau kata kunci pencarian.</p>
+                                    </div>
+                                </td>
+                            </tr>
+                            ) : (
+                            rows.map((item, index) => (
+                                <tr
+                                    key={item.id}
+                                    className={`transition-colors ${selected.has(item.id) ? 'bg-orange-50/40' : 'hover:bg-blue-50/30'} ${anySelected && !selected.has(item.id) ? 'print:hidden' : ''}`}
+                                >
+                                <td className="px-4 py-3 text-center text-gray-400 tabular-nums">{(page - 1) * PAGE_SIZE + index + 1}</td>
+                                <td className="px-4 py-3 text-gray-700 font-medium whitespace-nowrap">{displayDate(item.requestDate)}</td>
+                                <td className="px-4 py-3 font-mono font-semibold text-blue-600">{item.spk}</td>
+                                <td className="px-4 py-3 font-medium text-gray-900">{item.clientName}</td>
+                                <td className="px-4 py-3 text-right text-gray-700">
+                                    {item.productionItem}
+                                    <span className="block text-xs text-gray-400 mt-0.5">{item.lineCount} barang</span>
+                                </td>
+                                <td className="px-4 py-3 text-center text-gray-700">{item.toolGroup}</td>
+                                <td className="px-4 py-3 text-center">
+                                    <StatusBadge tone={STATUS_LABEL[item.status].tone}>{STATUS_LABEL[item.status].label}</StatusBadge>
+                                </td>
+                                <td className="px-4 py-3 text-center print:hidden">
+                                    <button
+                                    type="button"
+                                    onClick={() => openDetail(item.id)}
+                                    className="inline-flex items-center justify-center gap-1.5 text-blue-600 hover:text-blue-700 font-medium text-xs bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-lg transition-colors"
+                                    >
+                                    <Eye className="h-3.5 w-3.5" />
+                                    <span>Detail</span>
+                                    </button>
+                                </td>
+                                <td className="px-4 py-3 text-center print:hidden">
+                                    <input
+                                        type="checkbox"
+                                        checked={selected.has(item.id)}
+                                        onChange={() => toggleRow(item.id)}
+                                        className="w-4 h-4 accent-[#FF8A00] rounded cursor-pointer"
+                                    />
+                                </td>
+                                </tr>
+                            ))
+                            )}
+                        </tbody>
+                    </table>
+                </div>
 
                 <div className="print:hidden">
                     <Pagination page={page} pageSize={PAGE_SIZE} total={report?.total ?? 0} onPageChange={(next) => setPageState({ key: filterKey, page: next })} />
@@ -315,66 +352,54 @@ export default function RekapPermintaan(){
             </div>
 
             {detail && (
-                <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-in fade-in">
-                    <div className="bg-white rounded-xl shadow-xl max-w-lg w-full p-6 border border-gray-100">
-                        <div className="flex justify-between items-center mb-4 pb-3 border-b border-gray-100">
-                            <h3 className="text-lg font-bold text-gray-900">Detail Permintaan</h3>
-                            <button
-                                onClick={() => setDetail(null)}
-                                className="text-gray-400 hover:text-gray-600 font-bold text-xl px-2"
-                            >
-                                ✕
-                            </button>
+                <Modal
+                    title="Detail Permintaan"
+                    onClose={() => setDetail(null)}
+                    footer={
+                        <button
+                            type="button"
+                            onClick={() => setDetail(null)}
+                            className="bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors"
+                        >
+                            Tutup
+                        </button>
+                    }
+                >
+                    <div className="text-sm">
+                        <DetailRow label="SPK">
+                            <span className="font-mono font-bold text-blue-600">{detail.spk}</span>
+                        </DetailRow>
+                        <DetailRow label="Tgl Permintaan">
+                            <span className="font-medium text-gray-800">{displayDate(detail.requestDate)}</span>
+                        </DetailRow>
+                        <DetailRow label="Klien / Item Produksi">
+                            <span className="font-medium text-gray-800">{detail.clientName} / {detail.productionItem}</span>
+                        </DetailRow>
+                        <DetailRow label="Group Tukang">
+                            <span className="font-medium text-gray-800">{detail.toolGroup}</span>
+                        </DetailRow>
+                        <DetailRow label="Status">
+                            <StatusBadge tone={STATUS_LABEL[detail.status].tone}>{STATUS_LABEL[detail.status].label}</StatusBadge>
+                        </DetailRow>
+                        <div className="pt-3">
+                            <span className="text-gray-500 block mb-1.5">Barang diminta</span>
+                            <ul className="bg-gray-50 p-3 rounded-xl border border-gray-100 text-xs text-gray-700 space-y-1.5">
+                                {detail.lines.map((line) => (
+                                    <li key={line.itemId} className="flex justify-between gap-2">
+                                        <span>{line.itemCode ? `${line.itemCode} - ` : ''}{line.itemName}{line.locationCode ? ` (${line.locationCode})` : ''}</span>
+                                        <span className="font-semibold whitespace-nowrap tabular-nums">{line.qty.toLocaleString('id-ID')} {line.unit}</span>
+                                    </li>
+                                ))}
+                            </ul>
                         </div>
-                        <div className="space-y-3 text-sm">
-                            <div className="flex justify-between py-1 border-b border-gray-50">
-                                <span className="text-gray-500">SPK</span>
-                                <span className="font-mono font-bold text-blue-600">{detail.spk}</span>
+                        {detail.notes && (
+                            <div className="pt-3">
+                                <span className="text-gray-500 block mb-1.5">Catatan</span>
+                                <p className="bg-gray-50 p-3 rounded-xl border border-gray-100 text-xs text-gray-700 leading-relaxed">{detail.notes}</p>
                             </div>
-                            <div className="flex justify-between py-1 border-b border-gray-50">
-                                <span className="text-gray-500">Tgl Permintaan</span>
-                                <span className="font-medium text-gray-800">{displayDate(detail.requestDate)}</span>
-                            </div>
-                            <div className="flex justify-between py-1 border-b border-gray-50">
-                                <span className="text-gray-500">Klien / Item Produksi</span>
-                                <span className="font-medium text-gray-800">{detail.clientName} / {detail.productionItem}</span>
-                            </div>
-                            <div className="flex justify-between py-1 border-b border-gray-50">
-                                <span className="text-gray-500">Group Tukang</span>
-                                <span className="font-medium text-gray-800">{detail.toolGroup}</span>
-                            </div>
-                            <div className="flex justify-between py-1 border-b border-gray-50">
-                                <span className="text-gray-500">Status</span>
-                                <StatusBadge tone={STATUS_LABEL[detail.status].tone}>{STATUS_LABEL[detail.status].label}</StatusBadge>
-                            </div>
-                            <div className="py-1">
-                                <span className="text-gray-500 block mb-1">Barang diminta:</span>
-                                <ul className="bg-gray-50 p-2.5 rounded border border-gray-100 text-xs text-gray-700 space-y-1">
-                                    {detail.lines.map((line) => (
-                                        <li key={line.itemId} className="flex justify-between gap-2">
-                                            <span>{line.itemCode ? `${line.itemCode} - ` : ''}{line.itemName}{line.locationCode ? ` (${line.locationCode})` : ''}</span>
-                                            <span className="font-semibold whitespace-nowrap">{line.qty} {line.unit}</span>
-                                        </li>
-                                    ))}
-                                </ul>
-                            </div>
-                            {detail.notes && (
-                                <div className="py-1">
-                                    <span className="text-gray-500 block mb-1">Catatan:</span>
-                                    <p className="bg-gray-50 p-2.5 rounded border border-gray-100 text-xs text-gray-700">{detail.notes}</p>
-                                </div>
-                            )}
-                        </div>
-                        <div className="mt-6 text-right">
-                            <button
-                                onClick={() => setDetail(null)}
-                                className="bg-slate-700 hover:bg-slate-800 text-white px-4 py-2 rounded-md text-sm font-medium transition-colors"
-                            >
-                                Tutup
-                            </button>
-                        </div>
+                        )}
                     </div>
-                </div>
+                </Modal>
             )}
         </div>
     )
