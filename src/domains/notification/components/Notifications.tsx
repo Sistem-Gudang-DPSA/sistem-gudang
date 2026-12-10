@@ -81,7 +81,7 @@ export default function Notifications() {
       <div className="mb-6 flex items-center gap-3">
         <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600"><Bell aria-hidden="true" className="h-5 w-5" /></span>
         <div>
-          <h1 className="text-xl font-bold text-gray-900">Notifications</h1>
+          <h1 className="text-xl font-bold text-gray-900 uppercase">NOTIFICATIONS</h1>
           <p className="mt-1 text-sm text-gray-500">Semua notifikasi untuk Anda, dari setiap divisi.</p>
         </div>
       </div>

@@ -47,8 +47,8 @@ export default function BarangKeluarGudang() {
     <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 pb-10">
       {historyId !== null && <RiwayatEditBarangKeluar id={historyId} onClose={() => setHistoryId(null)} />}
       <div className="flex items-center gap-3 mb-4">
-        <h1 className="text-[18px] font-extrabold text-black tracking-wide uppercase">
-          Data Barang Keluar
+        <h1 className="text-xl font-extrabold text-black tracking-wide uppercase">
+          DATA BARANG KELUAR
         </h1>
       </div>
 

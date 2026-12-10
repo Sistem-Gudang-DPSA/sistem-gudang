@@ -174,7 +174,7 @@ function FormIsi({ detail, base }: { detail: StockOpnameDetail; base: string }) 
       <div className="flex items-center gap-3 mb-6">
         <Link href={`${base}/transaksi/stock-opname`} aria-label="Kembali" className="text-gray-800 hover:opacity-70 transition-opacity"><ArrowLeft className="w-5 h-5" strokeWidth={2.5} /></Link>
         <div>
-          <h1 className="text-[19px] font-extrabold text-black tracking-wide">Stok Opname {BULAN[detail.month - 1]} {detail.year}</h1>
+          <h1 className="text-xl font-extrabold text-black tracking-wide uppercase">STOK OPNAME {BULAN[detail.month - 1]} {detail.year}</h1>
           <p className="text-sm text-gray-500">Status: {STATUS_LABEL[detail.status]} · Progress: {filled} / {total} barang</p>
         </div>
       </div>

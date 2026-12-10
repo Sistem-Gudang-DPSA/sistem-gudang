@@ -97,7 +97,7 @@ function PermintaanBarangScreen() {
     <div className="pb-10 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-        <h1 className="text-2xl md:text-3xl font-bold text-gray-900">Permintaan Barang</h1>
+        <h1 className="text-xl font-bold text-gray-900 uppercase">PERMINTAAN BARANG</h1>
         <p className="text-sm text-gray-500 mt-1">Permintaan bahan dan barang dari gudang untuk produksi.</p>
         </div>
         {canCreate && <button type="button" onClick={() => { setNotice(''); setActionError(''); setShowForm(true); }} className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold">Buat Permintaan</button>}

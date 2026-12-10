@@ -68,7 +68,7 @@ export default function RealisasiSPK() {
   return (
     <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 pb-10">
       <div className="mb-8">
-        <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-gray-900 mb-1 uppercase">PO Barang</h1>
+        <h1 className="text-xl font-bold tracking-tight text-gray-900 mb-1 uppercase">PO BARANG</h1>
         <p className="text-gray-500 text-sm">Barang yang dipesan lewat PO beserta jumlah yang sudah diterima gudang.</p>
       </div>
 

@@ -219,8 +219,8 @@ export default function TambahPermintaanPembelianPPIC({ permintaan, basePath = p
         <button onClick={() => router.back()} className="text-gray-800 hover:opacity-70 transition-opacity">
           <ArrowLeft className="w-5 h-5" strokeWidth={2.5} />
         </button>
-        <h1 className="text-[18px] font-extrabold text-black tracking-wide">
-          {editing ? 'Edit Permintaan Pembelian' : permintaan ? 'Perbaiki Permintaan Pembelian' : 'Ajukan Permintaan Pembelian'}
+        <h1 className="text-xl font-extrabold text-black tracking-wide uppercase">
+          {editing ? 'EDIT PERMINTAAN PEMBELIAN' : permintaan ? 'PERBAIKI PERMINTAAN PEMBELIAN' : 'AJUKAN PERMINTAAN PEMBELIAN'}
         </h1>
       </div>
 

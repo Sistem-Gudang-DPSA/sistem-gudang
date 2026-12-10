@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   exportRealisasiExcel: vi.fn(),
   printRealisasiPdf: vi.fn(),
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }), usePathname: () => "/dashboard/purchasing/laporan/realisasi-dokubah" }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }), usePathname: () => "/dashboard/purchasing/laporan/realisasi-spk" }));
 vi.mock("@/domains/inventory/export/realisasi", () => ({
   exportRealisasiExcel: mocks.exportRealisasiExcel,
   printRealisasiPdf: mocks.printRealisasiPdf,
@@ -24,12 +24,12 @@ vi.mock("@/domains/inventory/components/RealisasiSPK", async (importOriginal) =>
 afterEach(() => vi.clearAllMocks());
 
 describe("Purchasing Realisasi Dokubah", () => {
-  it("re-exports the Gudang screen and exports selected rows without navigating to another division", async () => {
+  it("re-exports the Gudang screen opens detail in its own division, and exports selected rows", async () => {
     expect(PurchasingReport).toBe(GudangReport);
     render(<PurchasingReport />);
     const spk = await screen.findByText("SPK/01");
     fireEvent.click(spk);
-    expect(mocks.push).not.toHaveBeenCalled();
+    expect(mocks.push).toHaveBeenCalledWith("/dashboard/purchasing/laporan/realisasi-spk/SPK%2F01");
     fireEvent.click(screen.getByLabelText("Centang SPK/01"));
     fireEvent.click(screen.getByRole("button", { name: "Export Excel" }));
     await waitFor(() => expect(mocks.exportRealisasiExcel).toHaveBeenCalledWith([

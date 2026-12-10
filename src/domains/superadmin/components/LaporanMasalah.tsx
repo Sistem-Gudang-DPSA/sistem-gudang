@@ -54,7 +54,7 @@ export default function LaporanMasalah() {
 
   return (
     <div className="pb-10">
-      <h1 className="mb-5 text-lg font-extrabold uppercase">Laporan Masalah</h1>
+      <h1 className="mb-5 text-xl font-extrabold uppercase">LAPORAN MASALAH</h1>
       {actionError && (
         <p role="alert" className="mb-4 text-sm text-red-600">
           {actionError}

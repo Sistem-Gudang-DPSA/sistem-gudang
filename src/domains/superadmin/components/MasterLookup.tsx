@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Plus, Search, Tags, Trash, Trash2 } from "lucide-react";
+import { Plus, Search, Trash, Trash2 } from "lucide-react";
 import type { ItemLookup } from "@/domains/inventory/api";
 import type { ListParams, PaginatedResult, SortParams } from "@/domains/inventory/types";
 import { useClampPage } from '@/shared/lib/use-page';
@@ -13,7 +13,7 @@ import SortableTh, { useSort } from "@/shared/components/SortableTh";
 import EditModeBar, { useBatchEdit } from "@/shared/components/EditModeBar";
 
 export type LookupConfig = {
-  title: string; // "Kategori Barang"
+  title: string; // "KATEGORI BARANG"
   singular: string; // "Kategori"
   example: string;
   maxLength: number; // mengikuti kolom BE (kategori 100, satuan 50)
@@ -107,14 +107,9 @@ export default function MasterLookup({ config }: { config: LookupConfig }) {
 
   return (
     <div className="space-y-6 animate-in fade-in duration-500">
-      <div className="flex items-center gap-3">
-        <div className="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center">
-          <Tags className="w-5 h-5" />
-        </div>
-        <div>
-          <h1 className="text-2xl font-bold text-gray-800 tracking-tight">{title}</h1>
-          <p className="text-sm text-gray-500">Daftar {singular.toLowerCase()} yang bisa dipilih pada data barang.</p>
-        </div>
+      <div>
+        <h1 className="text-xl font-bold text-gray-800 tracking-tight uppercase">{title}</h1>
+        <p className="text-sm text-gray-500">Daftar {singular.toLowerCase()} yang bisa dipilih pada data barang.</p>
       </div>
 
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">

@@ -57,7 +57,7 @@ export default function SuperAdminDashboard() {
       {/* Header Section */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-gray-800 tracking-tight">Super Admin Dashboard</h1>
+          <h1 className="text-xl font-bold text-gray-800 tracking-tight uppercase">SUPER ADMIN DASHBOARD</h1>
           <p className="text-gray-500 mt-1">Kontrol penuh sistem dan manajemen akses pengguna.</p>
         </div>
         <Link 

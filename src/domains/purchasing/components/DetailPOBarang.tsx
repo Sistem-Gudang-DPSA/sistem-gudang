@@ -40,7 +40,7 @@ export default function DetailPOBarang() {
     <div className="pb-10">
       <div className="flex items-center gap-3 mb-6">
         <Link href={po_barang_path} aria-label="Kembali ke PO Barang" className="text-gray-800 hover:opacity-70"><ArrowLeft className="w-5 h-5" /></Link>
-        <h1 className="text-[18px] font-extrabold text-black">Detail PO Barang</h1>
+        <h1 className="text-xl font-extrabold text-black uppercase">DETAIL PO BARANG</h1>
       </div>
       {!canView ? (
         <p role="alert" className="py-10 text-center text-sm text-gray-500">Anda tidak memiliki izin untuk melihat PO Barang.</p>
