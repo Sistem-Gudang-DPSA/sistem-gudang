@@ -44,7 +44,7 @@ describe('menu Produksi hanya lihat', () => {
     });
     render(asUser(<DataBarang />, ['item.view', 'item.create', 'item.update', 'item.delete', 'item.set-supplier', 'item.set-price']));
     await screen.findByText('Triplex');
-    expect(screen.getByRole('heading', { name: 'Data Barang' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'DATA BARANG' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Lihat Detail Triplex' })).toBeTruthy();
     expect(screen.queryByRole('columnheader', { name: /Harga/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Tambah|Edit|Hapus|Supplier|Upload|Unggah/i })).toBeNull();

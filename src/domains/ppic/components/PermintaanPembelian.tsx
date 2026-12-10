@@ -49,7 +49,7 @@ function Lampiran({ label, file }: { label: string; file?: string }) {
 
 // `actions` mengganti tampilan status dengan tombol aksi dan `sections` menambah bagian
 // (mis. daftar PO) di detail; dipakai halaman peninjauan PPIC dan Purchasing.
-export default function PermintaanPembelianPPIC({ backPath = rekap_pembelian_path, title = 'Permintaan Pembelian', actions, sections, detailBarang, showApprovalHistory = true }: { backPath?: string; title?: string; actions?: (permintaan: PermintaanPembelian, reload: () => void) => React.ReactNode; sections?: (permintaan: PermintaanPembelian) => React.ReactNode; detailBarang?: (permintaan: PermintaanPembelian) => React.ReactNode; showApprovalHistory?: boolean }) {
+export default function PermintaanPembelianPPIC({ backPath = rekap_pembelian_path, title = 'PERMINTAAN PEMBELIAN', actions, sections, detailBarang, showApprovalHistory = true }: { backPath?: string; title?: string; actions?: (permintaan: PermintaanPembelian, reload: () => void) => React.ReactNode; sections?: (permintaan: PermintaanPembelian) => React.ReactNode; detailBarang?: (permintaan: PermintaanPembelian) => React.ReactNode; showApprovalHistory?: boolean }) {
   const { id } = useParams<{ id: string }>();
   const canResubmit = useCan('purchase-request.create');
   const canSeeRealisasi = useCan('purchase-request.approve');
@@ -89,7 +89,7 @@ export default function PermintaanPembelianPPIC({ backPath = rekap_pembelian_pat
       <Link href={backPath} aria-label="Kembali" className="text-gray-800 hover:opacity-70 transition-opacity">
         <ArrowLeft className="w-5 h-5" strokeWidth={2.5} />
       </Link>
-      <h1 className="text-[18px] font-extrabold text-black tracking-wide">{title}</h1>
+      <h1 className="text-xl font-extrabold text-black tracking-wide uppercase">{title}</h1>
       {status && <StatusBadge tone={STATUS_TONE[status.api]}>{status.label}</StatusBadge>}
     </div>
   );

@@ -152,7 +152,7 @@ export default function RolesPage() {
   return (
     <div className="space-y-6 animate-in fade-in duration-500">
       <div>
-        <h1 className="text-2xl font-bold text-gray-800 tracking-tight">Kelola Role</h1>
+        <h1 className="text-xl font-bold text-gray-800 tracking-tight uppercase">KELOLA ROLE</h1>
         <p className="text-gray-500 text-sm mt-1">Atur permission yang dimiliki tiap role.</p>
       </div>
 

@@ -90,7 +90,7 @@ export default function KartuStok() {
   return (
     <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="mb-8">
-        <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-gray-900 mb-1">Kartu Stok</h1>
+        <h1 className="text-xl font-bold tracking-tight text-gray-900 mb-1 uppercase">KARTU STOK</h1>
         <p className="text-gray-500 text-sm">Riwayat masuk dan keluar tiap barang, terisi otomatis dari transaksi.</p>
       </div>
 

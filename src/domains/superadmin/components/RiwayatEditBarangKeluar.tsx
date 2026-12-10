@@ -34,7 +34,7 @@ export default function RiwayatEditBarangKeluar() {
   return (
     <div className="pb-10">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-lg font-extrabold uppercase">Riwayat Edit Barang Keluar</h1>
+        <h1 className="text-xl font-extrabold uppercase">RIWAYAT EDIT BARANG KELUAR</h1>
         <Link
           href="/dashboard/superadmin/transaksi/pengajuan-edit-barang-keluar"
           className="text-sm font-semibold text-indigo-600"

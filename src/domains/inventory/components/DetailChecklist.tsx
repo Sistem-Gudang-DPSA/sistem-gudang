@@ -234,7 +234,7 @@ function ChecklistForm({ detail }: { detail: ChecklistDokubahDetail }) {
       {header}
 
       <form onSubmit={handleSimpan} noValidate className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-        <h1 className="text-sm font-bold text-gray-900 text-center mb-8">Checklist Dokubah</h1>
+        <h1 className="text-xl font-bold text-gray-900 text-center mb-8 uppercase">CHECKLIST DOKUBAH</h1>
 
         {/* Info pekerjaan */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-16 gap-y-3 max-w-4xl mx-auto items-start">

@@ -111,7 +111,7 @@ export default function GudangDashboard() {
   return (
     <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="mb-8">
-        <h1 className="text-3xl font-bold tracking-tight text-gray-900 mb-2">Dashboard Gudang</h1>
+        <h1 className="text-xl font-bold tracking-tight text-gray-900 mb-2 uppercase">DASHBOARD GUDANG</h1>
         <p className="text-gray-500">Ringkasan stok, barang masuk dan keluar, serta permintaan material hari ini.</p>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">

@@ -83,7 +83,7 @@ export default function DataBarangPurchasing() {
       <StockNotificationDetail />
       <div className="flex flex-col md:flex-row md:items-center justify-between mb-8 gap-4">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-gray-900 mb-1">Data Barang</h1>
+          <h1 className="text-xl font-bold tracking-tight text-gray-900 mb-1 uppercase">DATA BARANG</h1>
           <p className="text-gray-500 text-sm">Kelola master data barang, material, dan stok inventaris Purchasing.</p>
         </div>
       </div>

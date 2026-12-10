@@ -154,7 +154,7 @@ export default function LogAktivitas() {
     <div className="pb-10">
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-bold text-gray-900">Log Aktivitas</h1>
+          <h1 className="text-xl font-bold text-gray-900 uppercase">LOG AKTIVITAS</h1>
           <p className="mt-1 text-sm text-gray-500">Jejak setiap perubahan data: siapa, kapan, dan apa yang berubah.</p>
         </div>
         <button

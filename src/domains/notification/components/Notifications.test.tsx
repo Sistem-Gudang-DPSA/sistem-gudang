@@ -43,7 +43,7 @@ describe("Notifications page", () => {
   it("paginates all notifications and distinguishes types and source divisions", async () => {
     const api = setup();
     await screen.findByText("Judul 45");
-    expect(screen.getByRole("heading", { name: "Notifications" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "NOTIFICATIONS" })).toBeTruthy();
     expect(screen.queryByText("Judul 25")).toBeNull();
     expect(screen.getAllByText("Stok")[0].className).toContain("bg-amber-50");
     expect(screen.getAllByText("Laporan Masalah")[0].className).toContain("bg-rose-50");

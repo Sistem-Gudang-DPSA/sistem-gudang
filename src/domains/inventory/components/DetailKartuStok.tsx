@@ -77,7 +77,7 @@ export default function KartuStokDetail() {
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex flex-col">
                 <div className="p-5 border-b border-gray-100 bg-gray-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
-                        <h1 className="text-xl font-bold text-gray-900">Kartu Stok{data ? ` · ${data.item.name}` : ''}</h1>
+                        <h1 className="text-xl font-bold text-gray-900 uppercase">KARTU STOK{data ? ` · ${data.item.name}` : ''}</h1>
                         {data && (
                             <p className="text-sm text-gray-500 mt-0.5">
                                 Kode <span className="font-mono">{data.item.code ?? '-'}</span> · Satuan {data.item.unit} · Stok saat ini{' '}

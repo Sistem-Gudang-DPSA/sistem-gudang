@@ -25,7 +25,7 @@ export default function DashboardHome() {
   return (
     <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="mb-8">
-        <h1 className="text-3xl font-bold tracking-tight text-gray-900 mb-2">
+        <h1 className="text-xl font-bold tracking-tight text-gray-900 mb-2">
           Selamat datang{user ? `, ${user.username}` : ""}
         </h1>
         <p className="text-gray-500">
