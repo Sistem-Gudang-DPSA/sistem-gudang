@@ -11,7 +11,7 @@ vi.mock('next/navigation', () => ({ useParams: () => route }));
 const item = { id: 2, code: 'LEM014', name: 'Kayu Lapis', unit: 'lembar', category: 'Lembaran', price: 1000, stock: 30, supplierId: 7, locationId: 1, createdAt: null, updatedAt: null };
 
 describe('Halaman detail penerimaan barang', () => {
-  it('memuat identitas barang dari URL dan menampilkan tabel dummy serta link kembali khusus Superadmin', async () => {
+  it('memuat identitas barang dari URL, menampilkan keadaan kosong tanpa data dummy, dan link kembali khusus Superadmin', async () => {
     route.id = '2';
     const api = installFakeApi({ 'GET /api/v1/items/2': item });
     render(<ItemReceiptDetail />);
@@ -19,90 +19,36 @@ describe('Halaman detail penerimaan barang', () => {
     expect(await screen.findByText('Kayu Lapis')).not.toBeNull();
     expect(api.calls('GET /api/v1/items/2')).toHaveLength(1);
     expect(screen.getByText(/Kode barang: LEM014/)).not.toBeNull();
-    expect(screen.getByText(/Data dummy:/)).not.toBeNull();
-    for (const name of ['Tanggal Masuk', 'Jumlah', 'Sisa Stok', 'Nilai Stok', 'Harga per Satuan', 'Supplier']) {
-      expect(screen.getByRole('columnheader', { name })).not.toBeNull();
-    }
-    expect(screen.getAllByRole('row')).toHaveLength(5);
-    expect(screen.getByText('18 November 2026')).not.toBeNull();
-    expect(screen.getByText('10 November 2026')).not.toBeNull();
-    expect(screen.getByText('25 lembar')).not.toBeNull();
-    expect(screen.getByText(/Rp\s*125\.000/)).not.toBeNull();
-    expect(screen.getByText(/Rp\s*120\.000/)).not.toBeNull();
-    expect(screen.getByText('CV Mitra Sejahtera')).not.toBeNull();
-    expect(screen.getAllByText('PT Sumber Material')).toHaveLength(2);
-    expect(screen.getByRole('link', { name: 'Kembali ke Data Barang' }).getAttribute('href')).toBe('/dashboard/superadmin/master/data-barang');
-    expect(screen.queryByRole('dialog')).toBeNull();
-  });
-
-  it('menghitung nilai dari sisa stok tiap penerimaan dan menjumlahkannya, termasuk stok habis', async () => {
-    route.id = '2';
-    installFakeApi({ 'GET /api/v1/items/2': item });
-    render(<ItemReceiptDetail />);
-    await screen.findByText('Kayu Lapis');
+    expect(screen.queryByText(/Data dummy/i)).toBeNull();
+    expect(screen.queryByText('PT Sumber Material')).toBeNull();
+    expect(screen.queryByText('CV Mitra Sejahtera')).toBeNull();
     const rows = screen.getAllByRole('row');
     expect(within(rows[0]).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
       'Tanggal Masuk', 'Jumlah', 'Sisa Stok', 'Harga per Satuan', 'Nilai Stok', 'Supplier',
     ]);
-    const examples = [
-      { remaining: '20 lembar', value: /Rp\s*2\.500\.000/ },
-      { remaining: '10 lembar', value: /Rp\s*1\.200\.000/ },
-      { remaining: '0 lembar', value: /Rp\s*0$/ },
-    ];
-    examples.forEach((example, index) => {
-      const cells = within(rows[index + 1]).getAllByRole('cell');
-      expect(cells[2].textContent).toBe(example.remaining);
-      expect(cells[4].textContent).toMatch(example.value);
-    });
+    expect(screen.getByText('Belum ada riwayat penerimaan barang.')).not.toBeNull();
     const total = screen.getByRole('rowheader', { name: 'Total Nilai Stok' }).closest('tr')!;
-    expect(within(total).getByText(/Rp\s*3\.700\.000/)).not.toBeNull();
+    expect(within(total).getAllByRole('cell')[0].textContent).toBe('-');
+    expect(screen.getByRole('link', { name: 'Kembali ke Data Barang' }).getAttribute('href')).toBe('/dashboard/superadmin/master/data-barang');
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('memfilter rentang tanggal secara inklusif dan mengembalikan semua baris saat reset', async () => {
+  it('menampilkan pesan filter kosong saat rentang tanggal diisi dan mengembalikan keadaan awal saat reset', async () => {
     route.id = '2';
     const api = installFakeApi({ 'GET /api/v1/items/2': item });
     render(<ItemReceiptDetail />);
     await screen.findByText('Kayu Lapis');
-    expect(screen.queryByRole('button', { name: 'Tanggal Masuk' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Supplier' })).toBeNull();
     fireEvent.change(screen.getByLabelText('Dari tanggal'), { target: { value: '2026-11-10' } });
-    expect(screen.getByText('10 November 2026')).not.toBeNull();
-    expect(screen.getByText('18 November 2026')).not.toBeNull();
-    expect(screen.queryByText('02 November 2026')).toBeNull();
-    fireEvent.change(screen.getByLabelText('Sampai tanggal'), { target: { value: '2026-11-10' } });
-    expect(screen.getByText('10 November 2026')).not.toBeNull();
-    expect(screen.queryByText('18 November 2026')).toBeNull();
-    expect(screen.getByText(/Rp\s*3\.700\.000/)).not.toBeNull();
+    expect(screen.getByText('Tidak ada penerimaan yang sesuai filter.')).not.toBeNull();
     expect(screen.getByText('Seluruh penerimaan')).not.toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Reset filter' }));
-    expect(screen.getAllByRole('row')).toHaveLength(5);
+    expect(screen.getByText('Belum ada riwayat penerimaan barang.')).not.toBeNull();
     expect(screen.getByLabelText('Dari tanggal').getAttribute('value')).toBe('');
     expect(screen.getByLabelText('Sampai tanggal').getAttribute('value')).toBe('');
     expect(api.calls('GET /api/v1/items/2')).toHaveLength(1);
   });
 
-  it('menggabungkan filter supplier dan tanggal serta menampilkan keadaan kosong', async () => {
-    route.id = '2';
-    installFakeApi({ 'GET /api/v1/items/2': item });
-    render(<ItemReceiptDetail />);
-    await screen.findByText('Kayu Lapis');
-    fireEvent.click(screen.getByRole('button', { name: 'Filter supplier' }));
-    fireEvent.click(screen.getByRole('option', { name: 'PT Sumber Material' }));
-    expect(screen.getByText('18 November 2026')).not.toBeNull();
-    expect(screen.getByText('02 November 2026')).not.toBeNull();
-    expect(screen.queryByText('10 November 2026')).toBeNull();
-    fireEvent.change(screen.getByLabelText('Sampai tanggal'), { target: { value: '2026-11-10' } });
-    expect(screen.getByText('02 November 2026')).not.toBeNull();
-    expect(screen.queryByText('18 November 2026')).toBeNull();
-    fireEvent.change(screen.getByLabelText('Dari tanggal'), { target: { value: '2026-11-10' } });
-    expect(screen.getByText('Tidak ada penerimaan yang sesuai filter.')).not.toBeNull();
-    expect(screen.getByText(/Rp\s*3\.700\.000/)).not.toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Reset filter' }));
-    expect(screen.getAllByRole('row')).toHaveLength(5);
-    expect(screen.getByRole('button', { name: 'Filter supplier' }).textContent).toContain('Semua supplier');
-  });
-
-  it('menampilkan kegagalan memuat barang tanpa tabel dummy', async () => {
+  it('menampilkan kegagalan memuat barang tanpa tabel', async () => {
     route.id = '2';
     installFakeApi({ 'GET /api/v1/items/2': fail(404, 'Barang tidak ditemukan') });
     render(<ItemReceiptDetail />);
