@@ -863,3 +863,9 @@ describe('BarangMasuk selection', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 });
+
+it('tombol Export sejajar dengan Print di toolbar', async () => {
+  setup();
+  await screen.findByText('Triplex 1');
+  expect(screen.getByRole('button', { name: 'Export' }).parentElement).toBe(screen.getByRole('button', { name: 'Print' }).parentElement);
+});
