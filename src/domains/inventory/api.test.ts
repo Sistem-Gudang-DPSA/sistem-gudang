@@ -72,6 +72,7 @@ const rows: Row[] = [
   ['updateStockReconciliation', [4, { month: 11, year: 2026, lines: [] }], 'PUT /api/v1/stock-reconciliations/4', {}, { month: 11, year: 2026, lines: [] }],
   ['postStockReconciliation', [4, 'key-1'], 'POST /api/v1/stock-reconciliations/4/post', {}, undefined],
   ['getRequestsReport', [{ q: 'z' }], 'GET /api/v1/reports/requests', { q: 'z' }, undefined],
+  ['getItemReceipts', [7], 'GET /api/v1/items/7/receipts', {}, undefined],
   ['getStockCard', [7], 'GET /api/v1/items/7/stock-card', {}, undefined],
   ['getOutboundUsage', [{ startDate: '2026-10-01', spk: ['A', 'B'] }], 'GET /api/v1/outbound/usage', { startDate: '2026-10-01', spk: 'A,B' }, undefined],
   ['listMaterialRequests', [{ search: 'SPK-1', pageSize: 100 }], 'GET /api/v1/material-requests', { search: 'SPK-1', pageSize: '100' }, undefined],

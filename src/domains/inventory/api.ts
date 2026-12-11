@@ -58,6 +58,27 @@ export const saveChecklistDokubah = (dokubahId: number, input: ChecklistDokubahI
   apiClient.put<ChecklistDokubahDetail>(`/api/v1/checklist-dokubah/${dokubahId}`, input);
 
 // Built by the BE (inbound, outbound and opname, with the opening balance); see GET /items/:id/stock-card
+// One row per FIFO cost layer, newest first; see GET /items/:id/receipts
+export type ItemReceipt = {
+  id: number;
+  date: string;
+  source: string;
+  qty: number;
+  remainingQty: number;
+  unitPrice: number;
+  supplierId: number | null;
+  supplierName: string | null;
+  referenceNo: string | null;
+};
+export type ItemReceiptsData = {
+  item: { id: number; code: string | null; name: string; unit: string; stock: number };
+  stockValue: number;
+  receipts: ItemReceipt[];
+};
+export function getItemReceipts(itemId: number) {
+  return apiClient.get<ItemReceiptsData>(`/api/v1/items/${itemId}/receipts`);
+}
+
 export function getStockCard(itemId: number) {
   return apiClient.get<KartuStokData>(`/api/v1/items/${itemId}/stock-card`);
 }

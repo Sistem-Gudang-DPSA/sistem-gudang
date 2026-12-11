@@ -16,7 +16,7 @@ vi.mock('next/navigation', () => ({
 
 const item = { id: 1, code: 'LEM013', externalCode: null, name: 'Barang 1', detail: null, supplierId: 7, supplierName: 'PT Kayu', stock: 30, unit: 'pcs', category: 'Lembaran', locationId: 1, locationCode: 'A01', price: 1000, photo: null as { thumb: string; display: string } | null };
 
-function setup(updated: Record<string, unknown>, extra: Record<string, unknown> = {}, { rows = [item], user }: { rows?: (typeof item & { priceUpdatedAt?: string | null })[]; user?: AuthUser } = {}) {
+function setup(updated: Record<string, unknown>, extra: Record<string, unknown> = {}, { rows = [item], user }: { rows?: (typeof item & { priceUpdatedAt?: string | null; stockValue?: number })[]; user?: AuthUser } = {}) {
   const api = installFakeApi({
     'GET /api/v1/items': paged(rows),
     'GET /api/v1/locations': paged([{ id: 1, code: 'A01', rackName: 'A', rackNumber: '01' }]),
@@ -51,22 +51,22 @@ async function ubahKategori(kategori: string) {
 }
 
 describe('DataBarang superadmin: kolom harga', () => {
-  it('menampilkan "-" pada kolom Nilai Stok selama riwayat penerimaan di detail barang masih kosong', async () => {
-    setup({}, {}, { rows: [item, { ...item, id: 2, name: 'Barang kosong', stock: 0 }, { ...item, id: 3, name: 'Barang pecahan', stock: 2.5, price: 1500 }] });
+  it('menampilkan stockValue dari BE pada kolom Nilai Stok, "-" bila tidak dikirim', async () => {
+    setup({}, {}, { rows: [{ ...item, stockValue: 3500 }, { ...item, id: 2, name: 'Barang kosong', stock: 0, stockValue: 0 }, { ...item, id: 3, name: 'Barang pecahan', stock: 2.5, price: 1500 }] });
     await screen.findByText('Barang 1');
     const headers = screen.getAllByRole('columnheader').map((cell) => cell.textContent);
     const priceIndex = headers.findIndex((label) => label?.startsWith('Harga Terbaru'));
     expect(headers[priceIndex + 1]).toBe('Nilai Stok');
-    for (const name of ['Barang 1', 'Barang kosong', 'Barang pecahan']) {
+    for (const [name, value] of [['Barang 1', /^Rp\s3\.500$/], ['Barang kosong', /^Rp\s0$/], ['Barang pecahan', /^-$/]] as const) {
       const row = screen.getByText(name).closest('tr')!;
       const cells = within(row).getAllByRole('cell');
-      expect(cells[priceIndex + 1].textContent).toBe('-');
+      expect(cells[priceIndex + 1].textContent).toMatch(value);
       expect(cells[priceIndex + 1].classList.contains('text-right')).toBe(true);
     }
   });
 
   it('menampilkan nilai yang sama pada daftar dan total detail untuk barang yang sama', async () => {
-    setup({}, { 'GET /api/v1/items/1': item });
+    setup({}, { 'GET /api/v1/items/1/receipts': { item, stockValue: 3500, receipts: [] } }, { rows: [{ ...item, stockValue: 3500 }] });
     const row = (await screen.findByText('Barang 1')).closest('tr')!;
     const headers = screen.getAllByRole('columnheader').map((cell) => cell.textContent);
     const nilaiIndex = headers.indexOf('Nilai Stok');
@@ -117,7 +117,7 @@ describe('DataBarang superadmin: notifikasi kode saat kategori berubah', () => {
 const openBulkMenu = () => fireEvent.click(screen.getByRole('button', { name: /Aksi Massal/ }));
 const closeBulkMenu = () => fireEvent.keyDown(document, { key: 'Escape' });
 
-describe('DataBarang superadmin: detail penerimaan dummy', () => {
+describe('DataBarang superadmin: detail penerimaan', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     nav.push.mockClear();
