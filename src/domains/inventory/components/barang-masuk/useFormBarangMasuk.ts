@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { getItemByCode } from '@/domains/inventory/api';
 import { todayIso } from '@/domains/inventory/date';
-import type { CreateInboundBatchInput } from '@/domains/inventory/types';
+import type { InboundScanBatchInput } from '@/domains/inventory/api';
 import { barisPoTersedia, usePoPenerimaan, type BarisPoPenerimaan } from '@/domains/inventory/use-po-penerimaan';
+import { purchaseOrderSpk } from '@/domains/purchasing/data/pembelian';
 import { ApiError } from '@/shared/lib/api-client';
 import { randomId } from '@/shared/lib/random-id';
 import type { BarisBarangMasuk, PoTerpilih } from './types';
@@ -24,7 +25,26 @@ export function peringatanJumlahMasuk(value: string, field: 'kedatangan' | 'reka
   return '';
 }
 
-export type SaveBarangMasuk = (input: CreateInboundBatchInput, key: string, printAfter: boolean) => Promise<void>;
+export const MAX_ALASAN = 255;
+
+const keSeribu = (value: string) => Math.round(Number(value) * 1000);
+
+export function totalQc(row: Pick<BarisBarangMasuk, 'qtyLolos' | 'qtyGagal'>): number {
+  return (keSeribu(row.qtyLolos) + keSeribu(row.qtyGagal)) / 1000;
+}
+
+// Kosong belum dianggap salah di kolom; kewajiban mengisi diperiksa saat Simpan.
+export const peringatanQc = (value: string) => !value || /^(?:\d+(?:\.\d{1,3})?|\.\d{1,3})$/.test(value) ? '' : 'Lengkapi angka desimal.';
+
+export function peringatanHasilQc(row: Pick<BarisBarangMasuk, 'qtyArrived' | 'qtyLolos' | 'qtyGagal' | 'alasan'>): string {
+  if (!row.qtyLolos || !row.qtyGagal) return 'isi barang lolos QC dan tidak lolos QC (boleh 0).';
+  if (peringatanQc(row.qtyLolos) || peringatanQc(row.qtyGagal)) return 'jumlah QC tidak valid.';
+  if (keSeribu(row.qtyLolos) + keSeribu(row.qtyGagal) !== keSeribu(row.qtyArrived)) return `total QC (${totalQc(row)}) harus sama dengan jumlah kedatangan (${Number(row.qtyArrived)}).`;
+  if (Number(row.qtyGagal) > 0 && !row.alasan.trim()) return 'isi alasan barang tidak lolos QC.';
+  return '';
+}
+
+export type SaveBarangMasuk = (input: InboundScanBatchInput, key: string, printAfter: boolean) => Promise<void>;
 
 const labelBaris = (baris: { name?: string; code?: string | null; namaBarang?: string; kodeBarang?: string; noSpk?: string | null }) => {
   const nama = baris.name ?? baris.namaBarang ?? '';
@@ -105,11 +125,11 @@ export function useFormBarangMasuk(onSave: SaveBarangMasuk) {
       key: randomId(), manual: true, itemId: null, code: null, name: '', unit: '',
       purchaseOrderId: poRef.current!.id, purchaseOrderLineId: 0, poNumber: poRef.current!.nomorPo,
       supplierName: poRef.current!.supplierName, noSpk: null,
-      qtyArrived: '1', qtyPurchased: '', sisa: 0,
+      qtyArrived: '1', qtyPurchased: '', sisa: 0, qtyLolos: '', qtyGagal: '', alasan: '',
     }]);
   };
 
-  const patchBaris = (key: string, patch: Partial<Pick<BarisBarangMasuk, 'qtyArrived'>>) =>
+  const patchBaris = (key: string, patch: Partial<Pick<BarisBarangMasuk, 'qtyArrived' | 'qtyLolos' | 'qtyGagal' | 'alasan'>>) =>
     updateRows((rows) => rows.map((row) => row.key === key ? { ...row, ...patch } : row));
   const hapusBaris = (key: string) => updateRows((rows) => rows.filter((row) => row.key !== key));
 
@@ -124,7 +144,7 @@ export function useFormBarangMasuk(onSave: SaveBarangMasuk) {
       itemId: line.itemId!, code: line.kodeBarang, name: line.namaBarang, unit: line.satuan,
       purchaseOrderId: line.purchaseOrderId, purchaseOrderLineId: line.purchaseOrderLineId,
       poNumber: line.nomorPo, supplierName: line.supplierName, noSpk: line.noSpk ?? null,
-      qtyPurchased: String(line.jumlah), sisa: line.sisa,
+      qtyPurchased: String(line.jumlah), sisa: line.sisa, qtyLolos: '', qtyGagal: '', alasan: '',
     } : row));
   };
 
@@ -157,7 +177,7 @@ export function useFormBarangMasuk(onSave: SaveBarangMasuk) {
         unit: line.satuan, purchaseOrderId: line.purchaseOrderId, purchaseOrderLineId: line.purchaseOrderLineId,
         poNumber: line.nomorPo, supplierName: line.supplierName, noSpk: line.noSpk ?? null,
         qtyArrived: String(Number(Math.min(1, line.sisa).toFixed(3))),
-        qtyPurchased: String(line.jumlah), sisa: line.sisa,
+        qtyPurchased: String(line.jumlah), sisa: line.sisa, qtyLolos: '', qtyGagal: '', alasan: '',
       }]);
     }
     setLockedName(item.name);
@@ -216,6 +236,8 @@ export function useFormBarangMasuk(onSave: SaveBarangMasuk) {
       const warning = peringatanJumlahMasuk(row.qtyArrived, 'kedatangan') || peringatanJumlahMasuk(row.qtyPurchased, 'rekap');
       if (warning) { setError(`${prefix}${warning}`); return; }
       if (Number(row.qtyArrived) > row.sisa) { setError(`${prefix}jumlah kedatangan melebihi sisa PO (${row.sisa}).`); return; }
+      const hasilQc = peringatanHasilQc(row);
+      if (hasilQc) { setError(`${prefix}${hasilQc}`); return; }
     }
     scanSession.current += 1;
     previewRef.current = true;
@@ -230,14 +252,15 @@ export function useFormBarangMasuk(onSave: SaveBarangMasuk) {
 
   const confirmSave = async () => {
     if (savingRef.current || !previewRef.current) return;
-    const input: CreateInboundBatchInput = {
+    const lolos = baris.filter((row) => Number(row.qtyLolos) > 0);
+    const gagal = baris.filter((row) => Number(row.qtyGagal) > 0);
+    const input: InboundScanBatchInput = {
       date: tanggal,
-      source: 'SUPPLIER',
-      lines: baris.map((row) => ({
+      pass: lolos.map((row) => ({
         itemId: row.itemId!, purchaseOrderId: row.purchaseOrderId,
-        purchaseOrderLineId: row.purchaseOrderLineId,
-        qtyArrived: Number(row.qtyArrived), qtyPurchased: Number(row.qtyPurchased), statusQc: 'PASS',
+        purchaseOrderLineId: row.purchaseOrderLineId, qtyArrived: Number(row.qtyLolos),
       })),
+      retur: gagal.map((row) => ({ itemId: row.itemId!, qty: Number(row.qtyGagal), reason: row.alasan.trim() })),
     };
     const body = JSON.stringify(input);
     if (submissionRef.current?.body !== body) submissionRef.current = { body, key: randomId() };
@@ -249,8 +272,8 @@ export function useFormBarangMasuk(onSave: SaveBarangMasuk) {
     } catch (err) {
       const messages = err instanceof ApiError && err.errors && !Array.isArray(err.errors)
         ? Object.entries(err.errors).map(([field, values]) => {
-          const match = /^lines\.(\d+)\./.exec(field);
-          const row = match ? baris[Number(match[1])] : null;
+          const match = /^(pass|retur)\.(\d+)\./.exec(field);
+          const row = match ? (match[1] === 'pass' ? lolos : gagal)[Number(match[2])] : null;
           return `${row ? `${row.name}: ` : ''}${values.join(', ')}`;
         }) : [];
       setError(messages.length > 0 ? messages.join('; ') : err instanceof ApiError ? err.message : 'Gagal menyimpan barang masuk.');
@@ -271,8 +294,10 @@ export function useFormBarangMasuk(onSave: SaveBarangMasuk) {
     ...pos.map((candidate) => ({ value: String(candidate.id), label: `${candidate.nomorPo} — ${candidate.supplierName}` })),
   ];
 
+  const spkPo = purchaseOrderSpk(pos.find((candidate) => candidate.id === po?.id)?.barang ?? []);
+
   return {
-    po, poLoading, poError, tanggal, setTanggal, baris, preview, printAfter, saving, error,
+    spkPo, po, poLoading, poError, tanggal, setTanggal, baris, preview, printAfter, saving, error,
     scanOpen, scanValue, setScanValue, scanError, setScanError, pendingScans, cameraOn, setCameraOn, lockedName, scanRef,
     pilihPo, tambahManual, patchBaris, hapusBaris, pilihMaterial, pilihanMaterial, pilihanPo,
     bukaScan, readCode, bacaInputScan, openPreview, kembaliEdit, confirmSave,

@@ -22,6 +22,11 @@ const statuses = {
 };
 
 export default function PengajuanEditBarangKeluar() {
+  return <DaftarPengajuanEdit riwayatHref="/dashboard/superadmin/laporan/riwayat-edit-barang-keluar" />;
+}
+
+// Dipakai juga oleh PPIC, yang tidak punya halaman riwayat.
+export function DaftarPengajuanEdit({ riwayatHref }: { riwayatHref?: string }) {
   const [status, setStatus] = useState<OutboundEditRequest["status"] | "">("PENDING");
   const [page, setPage] = useState(1);
   const [busy, setBusy] = useState<number | null>(null);
@@ -68,13 +73,12 @@ export default function PengajuanEditBarangKeluar() {
 
   return (
     <div className="pb-10">
-      <h1 className="mb-3 text-lg font-extrabold uppercase">Pengajuan Edit Barang Keluar</h1>
-      <Link
-        href="/dashboard/superadmin/laporan/riwayat-edit-barang-keluar"
-        className="mb-4 inline-flex text-sm font-semibold text-indigo-600"
-      >
-        Lihat Riwayat Edit Gudang
-      </Link>
+      <h1 className="mb-3 text-xl font-extrabold uppercase">PENGAJUAN EDIT BARANG KELUAR</h1>
+      {riwayatHref && (
+        <Link href={riwayatHref} className="mb-4 inline-flex text-sm font-semibold text-indigo-600">
+          Lihat Riwayat Edit Gudang
+        </Link>
+      )}
       <p className="mb-5 text-sm text-gray-600">
         Pengajuan dibuat maksimal 24 jam setelah transaksi dicatat. Persetujuan memberi admin
         pengaju izin untuk satu kali penyimpanan perubahan, dengan riwayat sebelum dan sesudah edit.

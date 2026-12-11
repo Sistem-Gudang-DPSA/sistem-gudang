@@ -9,7 +9,7 @@ import { useRouter } from 'next/navigation';
 import { createPurchaseRequest, editPurchaseRequest, listTrackingSpk, resubmitApproval } from '@/domains/ppic/api';
 import { permintaan_pembelian_path, type PermintaanPembelian } from '@/domains/ppic/data/pembelian';
 import { PILIHAN_PEMOHON_PEMBELIAN } from '@/domains/ppic/data/pemohon-pembelian';
-import { todayIso } from '@/domains/inventory/date';
+import { displayDate, todayIso } from '@/domains/inventory/date';
 import { ApiError } from '@/shared/lib/api-client';
 import { INTEGER_INPUT, digitsOnly } from '@/shared/lib/input';
 import { useItemSearch } from '@/domains/inventory/use-item-search';
@@ -68,6 +68,15 @@ export default function TambahPermintaanPembelianPPIC({ permintaan, basePath = p
   const pilihanProyek = [...new Set((daftarProyek ?? []).map((spk) => spk.client?.trim()).filter((name): name is string => !!name && name !== '-'))]
     .sort((a, b) => a.localeCompare(b))
     .map((name) => ({ value: name, label: name }));
+
+  const pilihanSpk = (row: Row) => {
+    const opsi = (daftarProyek ?? []).filter((spk) => spk.client?.trim() === row.proyek).map((spk) => ({ value: spk.noSpk, label: spk.noSpk }));
+    return row.noSpk && !opsi.some((option) => option.value === row.noSpk) ? [{ value: row.noSpk, label: row.noSpk }, ...opsi] : opsi;
+  };
+  const detailSpk = (noSpk: string) => {
+    const spk = noSpk ? (daftarProyek ?? []).find((candidate) => candidate.noSpk === noSpk) : undefined;
+    return [spk?.projectName, spk?.tanggalMasuk ? `Masuk ${displayDate(spk.tanggalMasuk)}` : ''].filter(Boolean).join(' · ');
+  };
 
   const handleChange = (index: number, field: keyof Row, value: string) => {
     setTableData((prev) => prev.map((row, i) => (i === index ? { ...row, [field]: value, ...(field === 'namaBarang' ? { itemId: undefined, stok: null, satuan: '', supplier: '' } : {}) } : row)));
@@ -210,8 +219,8 @@ export default function TambahPermintaanPembelianPPIC({ permintaan, basePath = p
         <button onClick={() => router.back()} className="text-gray-800 hover:opacity-70 transition-opacity">
           <ArrowLeft className="w-5 h-5" strokeWidth={2.5} />
         </button>
-        <h1 className="text-[18px] font-extrabold text-black tracking-wide">
-          {editing ? 'Edit Permintaan Pembelian' : permintaan ? 'Perbaiki Permintaan Pembelian' : 'Ajukan Permintaan Pembelian'}
+        <h1 className="text-xl font-extrabold text-black tracking-wide uppercase">
+          {editing ? 'EDIT PERMINTAAN PEMBELIAN' : permintaan ? 'PERBAIKI PERMINTAAN PEMBELIAN' : 'AJUKAN PERMINTAAN PEMBELIAN'}
         </h1>
       </div>
 
@@ -293,11 +302,11 @@ export default function TambahPermintaanPembelianPPIC({ permintaan, basePath = p
             <div className="overflow-x-auto w-full">
               <table className="w-full min-w-275 table-fixed text-left text-sm border-collapse">
                 <colgroup>
-                  {[4, 24, 8, 8, 6, 22, 22, 6].map((width, i) => <col key={i} style={{ width: `${width}%` }} />)}
+                  {[4, 20, 7, 7, 6, 18, 18, 14, 6].map((width, i) => <col key={i} style={{ width: `${width}%` }} />)}
                 </colgroup>
                 <thead className="bg-gray-50 text-gray-700 text-xs font-bold">
                   <tr>
-                    {['No', 'Nama Barang', 'Stok', 'QTY', 'SAT', 'Proyek', 'Keterangan', 'Aksi'].map((label) => (
+                    {['No', 'Nama Barang', 'Stok', 'QTY', 'SAT', 'Proyek', 'No. SPK', 'Keterangan', 'Aksi'].map((label) => (
                       <th key={label} className="border border-gray-300 px-2 py-3 text-center">{label}</th>
                     ))}
                   </tr>
@@ -425,6 +434,19 @@ export default function TambahPermintaanPembelianPPIC({ permintaan, basePath = p
                           emptyText={proyekError || 'Belum ada proyek tersedia.'}
                           className="w-full min-w-0 bg-transparent px-2 py-2.5 focus:outline-orange-400"
                         />
+                      </td>
+                      <td className="p-0 border border-gray-300">
+                        <SearchableSelect
+                          aria-label={`No. SPK baris ${i + 1}`}
+                          value={row.noSpk}
+                          onChange={(value) => patchRow(i, { noSpk: value })}
+                          options={pilihanSpk(row)}
+                          placeholder={row.proyek ? 'Pilih SPK' : 'Pilih proyek dulu'}
+                          pending={proyekLoading}
+                          emptyText={proyekError || 'Belum ada SPK untuk proyek ini.'}
+                          className="w-full min-w-0 bg-transparent px-2 py-2.5 focus:outline-orange-400"
+                        />
+                        {detailSpk(row.noSpk) && <p className="px-2 pb-1 text-xs text-gray-500">{detailSpk(row.noSpk)}</p>}
                       </td>
                       <td className="p-0 border border-gray-300"><input aria-label={`Keterangan baris ${i + 1}`} type="text" value={row.keterangan} maxLength={500} onChange={(e) => handleChange(i, 'keterangan', e.target.value)} className="w-full min-w-0 bg-transparent px-2 py-2.5 focus:outline-orange-400" /></td>
                       <td className="p-0 border border-gray-300 text-center">

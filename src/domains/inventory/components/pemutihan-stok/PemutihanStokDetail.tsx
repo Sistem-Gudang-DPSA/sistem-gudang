@@ -66,7 +66,7 @@ export default function PemutihanStokDetail() {
       <div className="rounded-2xl border border-gray-100 bg-white shadow-sm overflow-hidden">
         <div className="flex flex-wrap items-start justify-between gap-4 p-6">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">Pemutihan Stok {BULAN[detail.month - 1]} {detail.year}</h1>
+            <h1 className="text-xl font-bold text-gray-900 uppercase">PEMUTIHAN STOK {BULAN[detail.month - 1]} {detail.year}</h1>
             <p className="mt-2 text-sm text-gray-500">Status: <span className="font-semibold text-gray-700">{detail.status === 'POSTED' ? 'Diposting' : 'Draft'}</span></p>
             {detail.status === 'POSTED' && <p className="mt-1 text-sm text-gray-500">Diposting oleh {detail.postedByName ?? detail.postedBy ?? '-'}{detail.postedAt ? ` · ${new Date(detail.postedAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })} WIB` : ''}</p>}
             {detail.notes && <p className="mt-2 text-sm text-gray-600">{detail.notes}</p>}

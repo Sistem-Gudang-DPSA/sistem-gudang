@@ -1,5 +1,6 @@
 import { Factory, PackageCheck, ShieldCheck, ShoppingCart, UserCog, Warehouse, Wallet, type LucideIcon } from "lucide-react";
 import type { AuthUser } from "./types";
+import { PERMINTAAN_BARANG_ENABLED } from "@/domains/produksi/features";
 
 export interface NavItem {
   href: string;
@@ -104,7 +105,7 @@ export const NAV_DIVISIONS: NavDivision[] = [
           { href: "/dashboard/gudang/laporan/stock-opname", label: "Rekap Stok Opname", anyOf: ["report.view"] },
           { href: "/dashboard/gudang/laporan/dokubah", label: "Rekap Dokubah", anyOf: ["dokubah.view"], hidden: true },
           { href: "/dashboard/gudang/laporan/kartu-stok", label: "Kartu Stok", anyOf: ["item.view"] },
-          { href: "/dashboard/gudang/laporan/realisasi-dokubah", label: "Realisasi SPK", anyOf: ["dokubah.view"], hidden: true },
+          { href: "/dashboard/gudang/laporan/realisasi-dokubah", label: "Realisasi SPK", anyOf: ["dokubah.view"] },
         ],
       },
     ],
@@ -171,6 +172,7 @@ export const NAV_DIVISIONS: NavDivision[] = [
           { href: "/dashboard/ppic/transaksi/pemutihan-stok", label: "Pemutihan Stok", anyOf: ["stock-reconciliation.view"] },
           { href: "/dashboard/ppic/transaksi/spk-mutasi-internal", label: "SPK Internal & Mutasi Stok", anyOf: ["spk-internal.view"], hidden: true },
           { href: "/dashboard/ppic/transaksi/permintaan-pembelian", label: "Permintaan Pembelian", anyOf: ["purchase-request.approve", "purchase-request.create"] },
+          { href: "/dashboard/ppic/transaksi/pengajuan-edit-barang-keluar", label: "Pengajuan Edit Barang Keluar", anyOf: ["material-request.create"] },
           { href: "/dashboard/ppic/transaksi/approval", label: "Approval", anyOf: ["material-request.create", "purchase-request.create"], hidden: true },
         ],
       },
@@ -181,6 +183,8 @@ export const NAV_DIVISIONS: NavDivision[] = [
           { href: "/dashboard/ppic/laporan/rekap-mutasi", label: "Rekap Mutasi Barang", anyOf: ["report.view"], hidden: true },
           { href: "/dashboard/ppic/laporan/rekap-stock", label: "Rekap Stok Opname & Mutasi Stok", anyOf: ["report.view"], hidden: true },
           { href: "/dashboard/ppic/laporan/rekap-pembelian", label: "Rekap Pembelian", anyOf: ["purchase-request.create", "purchase-request.approve"] },
+          { href: "/dashboard/ppic/laporan/PO-barang", label: "Lihat PO Barang", anyOf: ["purchase-order.view"] },
+          { href: "/dashboard/ppic/laporan/realisasi-spk", label: "Realisasi SPK", anyOf: ["report.view"] },
         ],
       },
     ],
@@ -244,15 +248,27 @@ export const NAV_DIVISIONS: NavDivision[] = [
     icon: Factory,
     theme: "blue",
     domains: ["produksi"],
-    anyOf: ["report.view"],
-    hidden: true,
-    groups: [{
-      title: "Laporan",
-      items: [
-        { href: "/dashboard/produksi/laporan/data-barang", label: "Data Barang", anyOf: ["report.view"] },
-        { href: "/dashboard/produksi/laporan/realisasi-spk", label: "Realisasi SPK", anyOf: ["report.view"] },
-      ],
-    }],
+    anyOf: ["item.view", "purchase-order.view", "material-request.view", "material-request.create"],
+    groups: [
+      {
+        title: "Master",
+        items: [
+          { href: "/dashboard/produksi/master/data-barang", label: "Data Barang", anyOf: ["item.view"] },
+        ],
+      },
+      {
+        title: "Transaksi",
+        items: [
+          { href: "/dashboard/produksi/transaksi/permintaan-barang", label: "Permintaan Barang", anyOf: ["material-request.view", "material-request.create"], hidden: !PERMINTAAN_BARANG_ENABLED },
+        ],
+      },
+      {
+        title: "Laporan",
+        items: [
+          { href: "/dashboard/produksi/laporan/PO-barang", label: "Lihat PO Barang", anyOf: ["purchase-order.view"] },
+        ],
+      },
+    ],
   },
 ];
 
@@ -297,5 +313,5 @@ export function canAccess(user: AuthUser, pathname: string): boolean {
   const item = division.groups
     .flatMap((g) => g.items)
     .find((i) => path === i.href || path.startsWith(`${i.href}/`));
-  return item ? can(user, item.anyOf) : true;
+  return item ? can(user, item.anyOf) : division.key !== "produksi" || path === "/dashboard/produksi";
 }

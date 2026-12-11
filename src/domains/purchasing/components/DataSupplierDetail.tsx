@@ -28,7 +28,7 @@ export default function DetailDataBarang() {
           <Link href={backPath} aria-label="Kembali ke Data Supplier" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-gray-200 bg-white text-gray-700 hover:bg-gray-50">
             <ArrowLeft className="h-4 w-4" />
           </Link>
-        <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-gray-900 mb-1 uppercase">DETAIL DATA BARANG</h1>
+        <h1 className="text-xl font-bold tracking-tight text-gray-900 mb-1 uppercase">DETAIL DATA BARANG</h1>
         </div>
         <p className="text-gray-500 text-sm">
           Daftar barang untuk supplier {data?.supplierName ?? 'terkait'}.

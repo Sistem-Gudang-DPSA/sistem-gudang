@@ -42,7 +42,7 @@ function Detail({ id }: { id: number }) {
   return (
     <div className="rounded-2xl border border-gray-100 bg-white shadow-sm overflow-hidden">
       <div className="p-6">
-        <h1 className="text-2xl font-bold text-gray-900">Stok Opname {BULAN[detail.month - 1]} {detail.year}</h1>
+        <h1 className="text-xl font-bold text-gray-900 uppercase">STOK OPNAME {BULAN[detail.month - 1]} {detail.year}</h1>
         <p className="mt-2 text-sm text-gray-500">Status: <span className="font-semibold text-gray-700">{STATUS_LABEL[detail.status]}</span></p>
         {detail.progress && <p className="mt-1 text-sm text-gray-500">Progress: {detail.progress.filled} / {detail.progress.total} barang</p>}
         {detail.notes && <p className="mt-3 text-sm text-gray-600">{detail.notes}</p>}

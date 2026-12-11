@@ -33,7 +33,7 @@ export default function EditPOBarang() {
     <div className="pb-10">
       <div className="mb-6 flex items-center gap-3">
         <Link href={po_barang_path} aria-label="Kembali ke PO Barang"><ArrowLeft className="h-5 w-5" /></Link>
-        <h1 className="text-xl font-extrabold text-gray-900">Edit PO Barang</h1>
+        <h1 className="text-xl font-extrabold text-gray-900 uppercase">EDIT PO BARANG</h1>
       </div>
       {!allowed ? <p role="alert">Anda tidak memiliki izin untuk mengedit PO.</p>
         : loading ? <p role="status">Memuat data PO...</p>

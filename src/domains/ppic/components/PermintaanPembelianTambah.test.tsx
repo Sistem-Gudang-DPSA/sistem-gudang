@@ -148,7 +148,7 @@ describe('purchase request form', () => {
     change('Satuan baris 1', 'Kg');
     await chooseProject(1, 'Client');
     change('Keterangan baris 1', 'Segera');
-    expect(screen.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['No', 'Nama Barang', 'Stok', 'QTY', 'SAT', 'Proyek', 'Keterangan', 'Aksi']);
+    expect(screen.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['No', 'Nama Barang', 'Stok', 'QTY', 'SAT', 'Proyek', 'No. SPK', 'Keterangan', 'Aksi']);
     expect(screen.queryByRole('button', { name: 'Client' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'No SPK' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Ajukan Permintaan Pembelian' }));
@@ -180,6 +180,21 @@ describe('purchase request form', () => {
     expect(screen.getByRole('button', { name: 'Proyek baris 1' }).textContent).toBe('CV SINAR ABADI');
     expect(api.calls('GET /api/v1/tracking/spk')).toHaveLength(1);
     expect(api.calls('GET /api/v1/tracking/spk')[0].query.has('limit')).toBe(false);
+  });
+
+  it('memilih No. SPK milik proyek, menampilkan detailnya, dan mengirimnya', async () => {
+    const api = installFakeApi({ ...routes, 'GET /api/v1/tracking/spk': [
+      { noSpk: 'SPK-1', client: 'Client', projectName: 'Hotel' },
+      { noSpk: 'SPK-9', client: 'Lain', projectName: 'Kantor' },
+    ], 'PUT /api/v1/approvals/7': null });
+    render(<Form permintaan={{ ...existing, barang: [{ ...existing.barang[0], proyek: 'Client', noSpk: '' }] }} basePath={basePath} editing />);
+    fireEvent.click(screen.getByRole('button', { name: 'No. SPK baris 1' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'SPK-1' }));
+    expect(screen.queryByRole('option', { name: 'SPK-9' })).toBeNull();
+    expect(screen.getByText('Hotel')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
+    await waitFor(() => expect(api.calls('PUT /api/v1/approvals/7')).toHaveLength(1));
+    expect(api.calls('PUT /api/v1/approvals/7')[0].body).toMatchObject({ payload: { items: [{ noSpk: 'SPK-1' }] } });
   });
 
   it('preserves a saved project no longer present in Daftar Proyek', async () => {
@@ -413,7 +428,7 @@ describe('purchase request form', () => {
   it('menaruh tombol hapus di kolom Aksi terakhir, terpisah dari kolom No', () => {
     installFakeApi(routes);
     render(<Form basePath={basePath} />);
-    expect(screen.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['No', 'Nama Barang', 'Stok', 'QTY', 'SAT', 'Proyek', 'Keterangan', 'Aksi']);
+    expect(screen.getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['No', 'Nama Barang', 'Stok', 'QTY', 'SAT', 'Proyek', 'No. SPK', 'Keterangan', 'Aksi']);
     const cells = Array.from(screen.getByLabelText('Nama Barang baris 1').closest('tr')!.children) as HTMLElement[];
     expect(cells[0].textContent).toBe('1');
     expect(cells[0].querySelector('button')).toBeNull();

@@ -131,7 +131,7 @@ export default function PurchasingDashboard() {
   return (
     <div className="animate-in fade-in slide-in-from-bottom-4 duration-500">
       <div className="mb-8">
-        <h1 className="text-3xl font-bold tracking-tight text-gray-900 mb-2">Dashboard Purchasing</h1>
+        <h1 className="text-xl font-bold tracking-tight text-gray-900 mb-2 uppercase">DASHBOARD PURCHASING</h1>
         <p className="text-gray-500">Pantau permintaan pembelian, purchase order, dan supplier.</p>
       </div>
 

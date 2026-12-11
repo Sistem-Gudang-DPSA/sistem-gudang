@@ -45,7 +45,7 @@ export default function DetailRekapDokubahPPIC() {
       <Link href={rekap_dokubah_path} aria-label="Kembali ke Rekap Dokubah" className="text-gray-800 hover:opacity-70 transition-opacity">
         <ArrowLeft className="w-5 h-5" strokeWidth={2.5} />
       </Link>
-      <h1 className="text-[18px] font-extrabold text-black tracking-wide">Detail Rekap Dokubah</h1>
+      <h1 className="text-xl font-extrabold text-black tracking-wide uppercase">DETAIL REKAP DOKUBAH</h1>
     </div>
   );
 

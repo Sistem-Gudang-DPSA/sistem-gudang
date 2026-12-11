@@ -109,7 +109,7 @@ export function DaftarPermintaanPembelian({ basePath = permintaan_pembelian_path
   return (
     <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 pb-10">
       <div className="flex flex-col justify-start mb-8 gap-2">
-        <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-gray-900 mb-1 uppercase">DAFTAR PERMINTAAN PEMBELIAN</h1>
+        <h1 className="text-xl font-bold tracking-tight text-gray-900 mb-1 uppercase">DAFTAR PERMINTAAN PEMBELIAN</h1>
         <p className="text-gray-500 text-sm">{reviewMode ? 'Kelola dan tinjau permintaan pembelian sebelum diteruskan ke Purchasing.' : 'Kelola pengajuan permintaan pembelian barang.'}</p>
       </div>
 
@@ -247,6 +247,7 @@ export function DaftarPermintaanPembelian({ basePath = permintaan_pembelian_path
                         <li key={i}>
                           {`${barang.namaBarang || '-'} — ${barang.qty ?? '-'} ${barang.satuan || '-'}`}
                           {projectNames(item).length > 1 && <p className="text-xs text-gray-500">Proyek / Client: {barang.proyek?.trim() || '-'}</p>}
+                          {barang.noSpk && <p className="text-xs text-gray-500">No. SPK: {barang.noSpk}</p>}
                           {barang.keterangan && <p className="text-xs text-gray-500">{barang.keterangan}</p>}
                         </li>
                       ))}

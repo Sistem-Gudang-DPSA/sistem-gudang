@@ -22,12 +22,20 @@ import { printPurchaseOrders } from '@/domains/purchasing/export/print-po';
 import type { PurchaseOrder, PurchaseOrderStatus } from '@/domains/purchasing/types';
 import StatusBadge, { type BadgeTone } from '@/shared/components/StatusBadge';
 
-const STATUS_TONE: Record<PurchaseOrderStatus, BadgeTone> = {
+export const STATUS_TONE: Record<PurchaseOrderStatus, BadgeTone> = {
   DRAFT: 'amber',
   ISSUED: 'blue',
   PARTIALLY_RECEIVED: 'amber',
   RECEIVED: 'green',
   CANCELLED: 'red',
+};
+
+export const PO_STATUS_LABEL: Record<PurchaseOrderStatus, string> = {
+  DRAFT: 'Draf',
+  ISSUED: 'Diterbitkan',
+  PARTIALLY_RECEIVED: 'Diterima Sebagian',
+  RECEIVED: 'Diterima',
+  CANCELLED: 'Dibatalkan',
 };
 
 export default function POBarang() {
@@ -89,7 +97,7 @@ export default function POBarang() {
 
   const handleExportCSV = () => {
     const rows: unknown[][] = [['No', 'Tanggal', 'Nomor PO', 'Supplier', 'Status']];
-    filteredData.forEach((item, index) => rows.push([(page - 1) * 20 + index + 1, item.tanggalPo.slice(0, 10), item.nomorPo, item.supplierName, item.status]));
+    filteredData.forEach((item, index) => rows.push([(page - 1) * 20 + index + 1, item.tanggalPo.slice(0, 10), item.nomorPo, item.supplierName, PO_STATUS_LABEL[item.status] ?? item.status]));
     downloadCsv(`PO_Barang_halaman-${page}.csv`, rows);
   };
 
@@ -97,7 +105,7 @@ export default function POBarang() {
     <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 pb-10">
       {/* Header */}
       <div className="mb-8">
-        <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-gray-900 mb-1 uppercase">PO BARANG</h1>
+        <h1 className="text-xl font-bold tracking-tight text-gray-900 mb-1 uppercase">PO BARANG</h1>
         <p className="text-gray-500 text-sm">Kelola pemesanan pembelian barang.</p>
       </div>
 
@@ -207,7 +215,7 @@ export default function POBarang() {
                   <td className="px-6 py-4">{item.supplierName}</td>
 
                   <td className="px-6 py-4">
-                    <StatusBadge tone={STATUS_TONE[item.status] ?? 'gray'}>{item.status}</StatusBadge>
+                    <StatusBadge tone={STATUS_TONE[item.status] ?? 'gray'}>{PO_STATUS_LABEL[item.status] ?? item.status}</StatusBadge>
                   </td>
 
                   <td className="px-6 py-4">

@@ -368,6 +368,7 @@ export interface MaterialRequestRow {
   id: number;
   requestDate: string;
   spk: string;
+  recipientType?: "PRODUKSI" | "INTERNAL";
   clientName: string;
   productionItem: string;
   toolGroup: string;
@@ -390,6 +391,16 @@ export interface MaterialRequestLine {
 
 export interface MaterialRequestDetail extends Omit<MaterialRequestRow, "lineCount"> {
   lines: MaterialRequestLine[];
+}
+
+export interface CreateMaterialRequestInput {
+  requestDate: string;
+  spk: string;
+  recipientType?: "PRODUKSI" | "INTERNAL";
+  productionItem: string;
+  toolGroup: string;
+  notes?: string;
+  lines: { itemId: number; qty: number }[];
 }
 
 export interface RequestReportParams extends SortParams {

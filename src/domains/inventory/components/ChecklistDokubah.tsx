@@ -27,8 +27,8 @@ export default function CeklistDokubahPage() {
 
   return (
     <main className="animate-in fade-in slide-in-from-bottom-4 duration-500 pb-10">
-      <h1 className="text-[18px] font-extrabold text-black tracking-wide uppercase mb-4">
-        Daftar Checklist Dokubah
+      <h1 className="text-xl font-extrabold text-black tracking-wide uppercase mb-4">
+        DAFTAR CHECKLIST DOKUBAH
       </h1>
 
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex flex-col">

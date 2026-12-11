@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { fail, installFakeApi, paged, type FakeRequest } from '@/test/fake-api';
 import RekapPembelianPurchasing from '@/domains/purchasing/components/RekapPembelian';
@@ -117,5 +117,34 @@ describe.each([
     installFakeApi({ 'GET /api/v1/approvals': fail(500, 'Gagal memuat permintaan') });
     render(<Component />);
     expect((await screen.findByText('Gagal memuat permintaan')).closest('td')?.colSpan).toBe(columnCount);
+  });
+});
+
+describe('filter permintaan pembelian Purchasing', () => {
+  it('mengirim tanggal ke API dan menyaring status serta kedatangan', async () => {
+    const api = installFakeApi({
+      'GET /api/v1/approvals': paged([request(7), { ...request(8), status: 'rejected' }, request(9)]),
+      'GET /api/v1/purchase-orders': (req: FakeRequest) => {
+        const id = req.query.get('approvalRequestId');
+        const all = [po(1, 'RECEIVED', 7), po(2, 'ISSUED', 9)];
+        return paged(id ? all.filter((o) => o.approvalRequestId === Number(id)) : all);
+      },
+    });
+    render(<RekapPembelianPurchasing />);
+    await screen.findByText('Sudah datang semua');
+    fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Filter status' }), { target: { value: 'Disetujui' } });
+    await waitFor(() => expect(screen.getAllByRole('row')).toHaveLength(3));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Filter kedatangan' }), { target: { value: 'Belum datang semua' } });
+    await waitFor(() => expect(screen.getAllByRole('link', { name: 'Lihat Permintaan' }).map((a) => a.getAttribute('href')))
+      .toEqual(['/dashboard/purchasing/laporan/rekap-pembelian/permintaan-pembelian/9']));
+    fireEvent.change(screen.getAllByRole('combobox')[2], { target: { value: '2026' } });
+    await waitFor(() => expect(api.calls('GET /api/v1/approvals').at(-1)!.query.get('startDate')).toBe('2026-01-01'));
+  });
+
+  it('PPIC tidak mendapat tombol Filter', () => {
+    installFakeApi({ 'GET /api/v1/approvals': paged([]) });
+    render(<RekapPembelianPpic />);
+    expect(screen.queryByRole('button', { name: /Filter/ })).toBeNull();
   });
 });
