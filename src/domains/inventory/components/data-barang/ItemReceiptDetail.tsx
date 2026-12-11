@@ -5,26 +5,26 @@ import { useState } from 'react';
 import { useParams } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { useCan } from '@/domains/auth/user-context';
-import { getItem } from '@/domains/inventory/api';
+import { getItemReceipts } from '@/domains/inventory/api';
 import { useApiData } from '@/shared/lib/use-api-data';
 import SearchableSelect from '@/shared/components/SearchableSelect';
 import { SupplierCell } from './DataBarangTable';
-import { DUMMY_RECEIPTS, totalStockValue } from './dummy-receipts';
 
 const rupiah = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 });
 const tanggal = new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
-const supplierOptions = [...new Set(DUMMY_RECEIPTS.map((receipt) => receipt.supplier))].map((supplier) => ({ value: supplier, label: supplier }));
 
 function ReceiptDetail({ itemId }: { itemId: number }) {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [supplier, setSupplier] = useState('');
   const hasFilter = !!(startDate || endDate || supplier);
-  const receipts = DUMMY_RECEIPTS.filter((receipt) => (!startDate || receipt.date >= startDate) && (!endDate || receipt.date <= endDate) && (!supplier || receipt.supplier === supplier));
-  const { data: item, loading, error } = useApiData(() => getItem(itemId), `item-receipt-detail:${itemId}`, 'Gagal memuat detail barang.');
+  const { data, loading, error } = useApiData(() => getItemReceipts(itemId), `item-receipt-detail:${itemId}`, 'Gagal memuat detail barang.');
   if (loading) return <p role="status" className="text-sm text-gray-500">Memuat detail barang...</p>;
   if (error) return <p role="alert" className="rounded-lg bg-red-50 p-4 text-sm text-red-600">{error}</p>;
-  if (!item) return <p role="alert">Barang tidak ditemukan.</p>;
+  if (!data) return <p role="alert">Barang tidak ditemukan.</p>;
+  const { item, stockValue } = data;
+  const supplierOptions = [...new Set(data.receipts.flatMap((receipt) => receipt.supplierName ?? []))].map((name) => ({ value: name, label: name }));
+  const receipts = data.receipts.filter((receipt) => (!startDate || receipt.date >= startDate) && (!endDate || receipt.date <= endDate) && (!supplier || receipt.supplierName === supplier));
 
   return (
     <div className="rounded-2xl border border-gray-100 bg-white p-5 sm:p-8 shadow-sm">
@@ -32,9 +32,6 @@ function ReceiptDetail({ itemId }: { itemId: number }) {
         <p className="font-bold text-gray-900">{item.name}</p>
         <p className="mt-1 text-sm text-gray-500">Kode barang: {item.code || '-'} · Satuan: {item.unit}</p>
       </div>
-      <p className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
-        Data dummy: contoh riwayat penerimaan material dari beberapa supplier. Jumlah, sisa stok, harga, dan nilai stok di bawah bukan transaksi atau stok aktual. Nilai stok = sisa stok × harga per satuan.
-      </p>
       <div role="group" aria-label="Filter penerimaan barang" className="mb-4 flex flex-wrap items-end gap-3">
         <div>
           <label htmlFor="receipt-start" className="mb-1 block text-xs text-gray-600">Dari tanggal</label>
@@ -52,7 +49,7 @@ function ReceiptDetail({ itemId }: { itemId: number }) {
       </div>
       <div className="overflow-x-auto rounded-xl border border-gray-100">
         <table className="w-full text-left text-sm whitespace-nowrap">
-          <caption className="sr-only">Riwayat penerimaan {item.name} (data dummy)</caption>
+          <caption className="sr-only">Riwayat penerimaan {item.name}</caption>
           <thead className="bg-gray-50/80 text-gray-600 font-semibold border-b border-gray-100">
             <tr>
               <th scope="col" className="px-6 py-4">Tanggal Masuk</th>
@@ -64,22 +61,22 @@ function ReceiptDetail({ itemId }: { itemId: number }) {
             </tr>
           </thead>
           <tbody>
-            {receipts.length === 0 && <tr><td colSpan={6} className="px-6 py-6 text-center text-gray-500">Tidak ada penerimaan yang sesuai filter.</td></tr>}
+            {receipts.length === 0 && <tr><td colSpan={6} className="px-6 py-6 text-center text-gray-500">{hasFilter ? 'Tidak ada penerimaan yang sesuai filter.' : 'Belum ada riwayat penerimaan barang.'}</td></tr>}
             {receipts.map((receipt, index) => (
-              <tr key={receipt.date} className={`h-20 ${index % 2 ? 'bg-gray-50' : 'bg-white'} hover:bg-[#FF8A00]/5 transition-colors`}>
+              <tr key={receipt.id} className={`h-20 ${index % 2 ? 'bg-gray-50' : 'bg-white'} hover:bg-[#FF8A00]/5 transition-colors`}>
                 <td className="px-6 py-4 text-gray-600">{tanggal.format(new Date(`${receipt.date}T00:00:00`))}</td>
-                <td className="px-6 py-4 text-right font-bold text-gray-900">{receipt.quantity} {item.unit}</td>
-                <td className="px-6 py-4 text-right font-bold text-gray-900">{receipt.remainingStock} {item.unit}</td>
-                <td className="px-6 py-4 text-right font-mono text-gray-700">{rupiah.format(receipt.price)}</td>
-                <td className="px-6 py-4 text-right font-mono text-gray-700">{rupiah.format(receipt.remainingStock * receipt.price)}</td>
-                <td className="px-6 py-4"><SupplierCell name={receipt.supplier} /></td>
+                <td className="px-6 py-4 text-right font-bold text-gray-900">{receipt.qty} {item.unit}</td>
+                <td className="px-6 py-4 text-right font-bold text-gray-900">{receipt.remainingQty} {item.unit}</td>
+                <td className="px-6 py-4 text-right font-mono text-gray-700">{rupiah.format(receipt.unitPrice)}</td>
+                <td className="px-6 py-4 text-right font-mono text-gray-700">{rupiah.format(receipt.remainingQty * receipt.unitPrice)}</td>
+                <td className="px-6 py-4">{receipt.supplierName ? <SupplierCell name={receipt.supplierName} /> : <span className="text-gray-400">-</span>}</td>
               </tr>
             ))}
           </tbody>
           <tfoot className="border-t border-gray-100 bg-gray-50 font-bold text-gray-900">
             <tr>
               <th scope="row" colSpan={4} className="px-6 py-4 text-right">Total Nilai Stok{hasFilter && <span className="block text-xs font-normal text-gray-500">Seluruh penerimaan</span>}</th>
-              <td className="px-6 py-4 text-right font-mono">{rupiah.format(totalStockValue)}</td>
+              <td className="px-6 py-4 text-right font-mono">{rupiah.format(stockValue)}</td>
               <td />
             </tr>
           </tfoot>
