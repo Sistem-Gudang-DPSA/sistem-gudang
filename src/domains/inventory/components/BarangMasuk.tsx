@@ -2,7 +2,7 @@
 
 import { useCan } from '@/domains/auth/user-context';
 import { useState } from 'react';
-import { Search, Plus, Filter, Printer, X } from 'lucide-react';
+import { Search, Plus, Filter, Printer, X, FileUp } from 'lucide-react';
 import { createInboundScanBatch, type InboundScanBatchInput, getItem, listInbound } from '@/domains/inventory/api';
 import type { InboundRow } from '@/domains/inventory/types';
 import { displayDate, toDateRange } from '@/domains/inventory/date';
@@ -11,7 +11,6 @@ import { useApiData } from '@/shared/lib/use-api-data';
 import { fetchAllPagesResult } from '@/shared/lib/fetch-all';
 import ScrollableTable, { STICKY_HEAD_CLASS } from '@/shared/components/ScrollableTable';
 import TableFooter from '@/shared/components/TableFooter';
-import { ExportExcellButton } from '@/shared/components/Tombol';
 import SortableTh, { useSort } from '@/shared/components/SortableTh';
 import { useDebouncedValue } from '@/shared/lib/use-debounced-value';
 import { useSelection } from '@/shared/lib/use-selection';
@@ -210,6 +209,10 @@ export default function BarangMasukGudang() {
                 <span>Barang Baru</span>
               </button>
             )}
+            <button type="button" onClick={handleExportCsv} className={orangeButtonClass}>
+              <FileUp className="w-4 h-4" />
+              <span>Export</span>
+            </button>
 
             <button
               type="button"
@@ -306,11 +309,6 @@ export default function BarangMasukGudang() {
         </ScrollableTable>
 
         <TableFooter total={total} unit="transaksi" />
-      </div>
-
-      {/* Export */}
-      <div className="flex justify-end mt-6">
-        <ExportExcellButton onClick={handleExportCsv} />
       </div>
 
       {isModalOpen && <FormBarangMasukModal onClose={() => setIsModalOpen(false)} onSave={handleSimpan} />}
