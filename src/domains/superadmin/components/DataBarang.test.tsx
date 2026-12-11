@@ -51,7 +51,7 @@ async function ubahKategori(kategori: string) {
 }
 
 describe('DataBarang superadmin: kolom harga', () => {
-  it('menampilkan total nilai stok dummy dari detail tepat di kanan harga, terlepas dari stok dan harga terbaru', async () => {
+  it('menampilkan "-" pada kolom Nilai Stok selama riwayat penerimaan di detail barang masih kosong', async () => {
     setup({}, {}, { rows: [item, { ...item, id: 2, name: 'Barang kosong', stock: 0 }, { ...item, id: 3, name: 'Barang pecahan', stock: 2.5, price: 1500 }] });
     await screen.findByText('Barang 1');
     const headers = screen.getAllByRole('columnheader').map((cell) => cell.textContent);
@@ -60,19 +60,21 @@ describe('DataBarang superadmin: kolom harga', () => {
     for (const name of ['Barang 1', 'Barang kosong', 'Barang pecahan']) {
       const row = screen.getByText(name).closest('tr')!;
       const cells = within(row).getAllByRole('cell');
-      expect(cells[priceIndex + 1].textContent).toBe('Rp 3.700.000');
+      expect(cells[priceIndex + 1].textContent).toBe('-');
       expect(cells[priceIndex + 1].classList.contains('text-right')).toBe(true);
     }
   });
 
-  it('menampilkan angka yang sama pada daftar dan total detail untuk barang yang sama', async () => {
+  it('menampilkan nilai yang sama pada daftar dan total detail untuk barang yang sama', async () => {
     setup({}, { 'GET /api/v1/items/1': item });
     const row = (await screen.findByText('Barang 1')).closest('tr')!;
-    const listValue = within(row).getByText('Rp 3.700.000').textContent;
+    const headers = screen.getAllByRole('columnheader').map((cell) => cell.textContent);
+    const nilaiIndex = headers.indexOf('Nilai Stok');
+    const listValue = within(row).getAllByRole('cell')[nilaiIndex].textContent;
     const detail = render(<ItemReceiptDetail />);
     const total = await detail.findByRole('rowheader', { name: 'Total Nilai Stok' });
-    const detailValue = within(total.closest('tr')!).getByRole('cell', { name: /Rp/ }).textContent;
-    expect(detailValue?.replace(/\s+/g, ' ')).toBe(listValue);
+    const detailValue = within(total.closest('tr')!).getAllByRole('cell')[0].textContent;
+    expect(detailValue).toBe(listValue);
   });
 
   it('menampilkan Harga Terbaru dan Nilai Stok dengan awalan Rp serta rata kanan', async () => {
