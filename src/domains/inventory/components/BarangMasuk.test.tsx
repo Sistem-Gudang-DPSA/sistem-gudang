@@ -359,7 +359,7 @@ describe('BarangMasuk create inbound', () => {
     klik();
     confirm();
     await waitFor(() => expect(api.calls(BATCH)).toHaveLength(1));
-    expect(api.calls(BATCH)[0].body).toEqual({ date: expect.any(String), pass: [line1(13)], retur: [{ itemId: 1, qty: 2, reason: 'Retak' }] });
+    expect(api.calls(BATCH)[0].body).toEqual({ date: expect.any(String), pass: [line1(13)], retur: [{ itemId: 1, purchaseOrderId: 101, purchaseOrderLineId: 11, qty: 2, reason: 'Retak' }] });
     expect((await screen.findByRole('status')).textContent).toContain('1 barang tidak lolos QC dicatat sebagai retur');
   });
 
