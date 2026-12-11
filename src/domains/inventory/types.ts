@@ -20,6 +20,8 @@ export interface Item {
   // agar UI tetap aman sebelum backend mengirimkannya.
   priceUpdatedAt?: string | null;
   stock: number;
+  // Rupiah value of the stock on hand (remaining qty × price over the FIFO layers), from the BE
+  stockValue?: number;
   minimumStock?: number | null;
   locationId: number | null;
   supplierId: number | null;

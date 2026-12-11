@@ -38,6 +38,9 @@ const cellInput = 'w-full min-w-28 border border-gray-200 rounded-lg py-1.5 px-2
 const idText = (v: number | null) => (v === null ? '' : String(v));
 
 // Layar Data Barang Superadmin: sama dengan Gudang, ditambah edit massal inline, ganti kode, hapus, sesuaikan stok, dan import Excel master data.
+
+// Same format as the total on the item detail page
+const rupiah = new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 });
 export default function DataBarangGudang() {
   const canCreate = useCan('item.create');
   const canAssign = useCan('item.assign-location');
@@ -272,7 +275,7 @@ export default function DataBarangGudang() {
         <input aria-label={`Harga ${item.name}`} inputMode="numeric" className={`${cellInput} min-w-24 text-right`} maxLength={9} value={edit.value(item.id, 'price', String(item.price))} onChange={(e) => edit.set(item.id, 'price', e.target.value.replace(/\D/g, ''), String(item.price))} />
       ) : <HargaCell price={item.price} updatedAt={item.priceUpdatedAt} currency />
     ) },
-    { label: 'Nilai Stok', align: 'right', tdClassName: 'px-6 py-4 text-right text-gray-700', cell: () => <span>-</span> },
+    { label: 'Nilai Stok', align: 'right', tdClassName: 'px-6 py-4 text-right text-gray-700', cell: (item) => <span>{item.stockValue == null ? '-' : rupiah.format(item.stockValue)}</span> },
     // Lokasi: dipilih langsung di barisnya
     { label: 'Lokasi', sortKey: 'locationCode', cell: (item) => (
       edit.editing && canAssign ? (
