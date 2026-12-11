@@ -260,10 +260,7 @@ export function useFormBarangMasuk(onSave: SaveBarangMasuk) {
         itemId: row.itemId!, purchaseOrderId: row.purchaseOrderId,
         purchaseOrderLineId: row.purchaseOrderLineId, qtyArrived: Number(row.qtyLolos),
       })),
-      retur: gagal.map((row) => ({
-        itemId: row.itemId!, purchaseOrderId: row.purchaseOrderId,
-        purchaseOrderLineId: row.purchaseOrderLineId, qty: Number(row.qtyGagal), reason: row.alasan.trim(),
-      })),
+      retur: gagal.map((row) => ({ itemId: row.itemId!, purchaseOrderId: row.purchaseOrderId, purchaseOrderLineId: row.purchaseOrderLineId, qty: Number(row.qtyGagal), reason: row.alasan.trim() })),
     };
     const body = JSON.stringify(input);
     if (submissionRef.current?.body !== body) submissionRef.current = { body, key: randomId() };
