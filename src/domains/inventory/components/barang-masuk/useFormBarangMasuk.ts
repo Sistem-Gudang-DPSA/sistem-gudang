@@ -3,6 +3,7 @@ import { getItemByCode } from '@/domains/inventory/api';
 import { todayIso } from '@/domains/inventory/date';
 import type { InboundScanBatchInput } from '@/domains/inventory/api';
 import { barisPoTersedia, usePoPenerimaan, type BarisPoPenerimaan } from '@/domains/inventory/use-po-penerimaan';
+import { purchaseOrderSpk } from '@/domains/purchasing/data/pembelian';
 import { ApiError } from '@/shared/lib/api-client';
 import { randomId } from '@/shared/lib/random-id';
 import type { BarisBarangMasuk, PoTerpilih } from './types';
@@ -293,8 +294,10 @@ export function useFormBarangMasuk(onSave: SaveBarangMasuk) {
     ...pos.map((candidate) => ({ value: String(candidate.id), label: `${candidate.nomorPo} — ${candidate.supplierName}` })),
   ];
 
+  const spkPo = purchaseOrderSpk(pos.find((candidate) => candidate.id === po?.id)?.barang ?? []);
+
   return {
-    po, poLoading, poError, tanggal, setTanggal, baris, preview, printAfter, saving, error,
+    spkPo, po, poLoading, poError, tanggal, setTanggal, baris, preview, printAfter, saving, error,
     scanOpen, scanValue, setScanValue, scanError, setScanError, pendingScans, cameraOn, setCameraOn, lockedName, scanRef,
     pilihPo, tambahManual, patchBaris, hapusBaris, pilihMaterial, pilihanMaterial, pilihanPo,
     bukaScan, readCode, bacaInputScan, openPreview, kembaliEdit, confirmSave,

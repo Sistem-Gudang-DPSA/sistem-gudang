@@ -73,6 +73,12 @@ export default function FormBarangMasukModal({ onClose, onSave }: { onClose: () 
                 <input id="barang-masuk-tanggal" type="date" value={f.tanggal}
                   onChange={(event) => f.setTanggal(event.target.value)} className={inputClass} />
               </div>
+              {f.po && (
+                <div className={rowClass}>
+                  <span className={labelClass}>No SPK</span>
+                  <span className="text-sm font-semibold text-gray-900 break-words">{f.spkPo || '-'}</span>
+                </div>
+              )}
             </div>
           )}
 
