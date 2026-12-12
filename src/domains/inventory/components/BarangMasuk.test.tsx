@@ -219,8 +219,8 @@ describe('BarangMasuk create inbound', () => {
     expect(within(dialog).getByText('Pilih PO dulu')).not.toBeNull();
     expect(within(dialog).queryByText('Status QC')).toBeNull();
     expect(within(dialog).getByText(/Hanya barang lolos QC yang menambah stok/)).not.toBeNull();
-    expect(within(dialog).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['No', 'Nama Material', 'Satuan/Vol', 'Kode', 'Rekap Pembelian', 'Kedatangan']);
-    expect(within(dialog).getByText(/Belum ada barang/).closest('td')?.colSpan).toBe(6);
+    expect(within(dialog).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['No', 'Nama Material', 'Satuan/Vol', 'Kode', 'Rekap Pembelian', 'Kedatangan', 'Kekurangan']);
+    expect(within(dialog).getByText(/Belum ada barang/).closest('td')?.colSpan).toBe(7);
     expect(within(dialog).getByText(/Waktu Sekarang/)).not.toBeNull();
   });
 
@@ -722,7 +722,7 @@ describe('BarangMasuk multiple PO lines in one batch', () => {
     await fillBaru();
     fireEvent.click(screen.getByRole('button', { name: 'Input Manual' }));
     await pickItem('Triplex 1 (BRG-1) · SPK-1', 1);
-    expect(within(formDialog()).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['No', 'Nama Material', 'Satuan/Vol', 'Kode', 'Rekap Pembelian', 'Kedatangan', 'Hapus']);
+    expect(within(formDialog()).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['No', 'Nama Material', 'Satuan/Vol', 'Kode', 'Rekap Pembelian', 'Kedatangan', 'Kekurangan', 'Hapus']);
     expect(screen.getByText('Barang "Triplex 1" sudah ada di baris 1. Ubah jumlah di baris tersebut.').getAttribute('role')).toBe('alert');
     fireEvent.click(within(within(formDialog()).getAllByRole('row')[2]).getByRole('button', { name: /^Hapus/ }));
     fireEvent.change(arrived(), { target: { value: '1' } });
