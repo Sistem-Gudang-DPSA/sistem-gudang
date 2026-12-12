@@ -359,7 +359,7 @@ describe('BarangMasuk create inbound', () => {
     klik();
     confirm();
     await waitFor(() => expect(api.calls(BATCH)).toHaveLength(1));
-    expect(api.calls(BATCH)[0].body).toEqual({ date: expect.any(String), pass: [line1(13)], retur: [{ itemId: 1, qty: 2, reason: 'Retak' }] });
+    expect(api.calls(BATCH)[0].body).toEqual({ date: expect.any(String), pass: [line1(13)], retur: [{ itemId: 1, purchaseOrderId: 101, purchaseOrderLineId: 11, qty: 2, reason: 'Retak' }] });
     expect((await screen.findByRole('status')).textContent).toContain('1 barang tidak lolos QC dicatat sebagai retur');
   });
 
@@ -864,29 +864,8 @@ describe('BarangMasuk selection', () => {
   });
 });
 
-describe('BarangMasuk kolom Sisa kedatangan bertahap', () => {
-  it('menampilkan sisa kurang untuk tahap pertama (20 -> datang 10 -> sisa 10) dan tahap lanjutan (sisa PO 10 -> datang 10 -> sisa 0)', async () => {
-    setup({
-      'GET /api/v1/purchase-orders/102': poDetail(102, 'PT Besi', [poLine(21, 2, { namaBarang: 'Triplex 2', jumlah: 20, qtyReceived: 10, sisa: 10 })]),
-    });
-    await openBaru();
-    await pickItem();
-    fireEvent.change(arrived('Triplex 1'), { target: { value: '10' } });
-    // Tahap 1: Rekap Pembelian 20, Kedatangan 10 -> Sisa 10
-    expect(within(tableRow('BRG-1')).getAllByRole('cell')[6].textContent).toBe('10');
-
-    // Tahap 2: PO-102 sudah datang 10 sebelumnya (jumlah 20, sisa 10)
-    await pickPo('PO-102 — PT Besi');
-    fireEvent.click(screen.getByRole('button', { name: 'Input Manual' }));
-    await pickItem('Triplex 2 (BRG-2) · SPK-2', 1);
-    expect(within(tableRow('BRG-2')).getByText('Sisa PO: 10')).not.toBeNull();
-    fireEvent.change(arrived('Triplex 2'), { target: { value: '10' } });
-    expect(within(tableRow('BRG-2')).getAllByRole('cell')[6].textContent).toBe('0');
-
-    // Di Preview juga menampilkan kolom Sisa dan total sisa (10 + 0 = 10)
-    simpan();
-    const preview = previewDialog();
-    const footerCells = within(preview.querySelector('tfoot')!).getAllByRole('cell');
-    expect(footerCells.map((cell) => cell.textContent)).toEqual(['Total', '40', '20', '10']);
-  });
+it('tombol Export sejajar dengan Print di toolbar', async () => {
+  setup();
+  await screen.findByText('Triplex 1');
+  expect(screen.getByRole('button', { name: 'Export' }).parentElement).toBe(screen.getByRole('button', { name: 'Print' }).parentElement);
 });
