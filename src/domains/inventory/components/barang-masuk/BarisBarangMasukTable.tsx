@@ -2,7 +2,7 @@ import { Minus, Plus, Trash2 } from 'lucide-react';
 import SearchableSelect from '@/shared/components/SearchableSelect';
 import JumlahInput from '../JumlahInput';
 import { cellClass, headClass } from './styles';
-import { MAX_QTY, peringatanJumlahMasuk, type useFormBarangMasuk } from './useFormBarangMasuk';
+import { MAX_QTY, peringatanJumlahMasuk, sisaSetelahKedatangan, type useFormBarangMasuk } from './useFormBarangMasuk';
 
 type TableForm = Pick<ReturnType<typeof useFormBarangMasuk>,
   'baris' | 'preview' | 'pilihanMaterial' | 'pilihMaterial' | 'patchBaris' | 'hapusBaris'>;
@@ -20,12 +20,13 @@ export default function BarisBarangMasukTable({ f }: { f: TableForm }) {
             <th scope="col" className={`${headClass} min-w-24`}>Kode</th>
             <th scope="col" className={`${headClass} min-w-28`}>Rekap Pembelian</th>
             <th scope="col" className={`${headClass} min-w-36`}>Kedatangan</th>
+            <th scope="col" className={`${headClass} min-w-28`}>Kekurangan</th>
             {!f.preview && adaBaris && <th scope="col" className={`${headClass} w-10`}><span className="sr-only">Hapus</span></th>}
           </tr>
         </thead>
         <tbody>
           {f.baris.length === 0 && (
-            <tr><td colSpan={6} className={`${cellClass} px-4 py-8 text-center text-gray-400`}>
+            <tr><td colSpan={7} className={`${cellClass} px-4 py-8 text-center text-gray-400`}>
               Belum ada barang. Tekan Scan Barang lalu scan QR barang, atau Input Manual untuk memilih baris PO.
             </td></tr>
           )}
@@ -33,6 +34,8 @@ export default function BarisBarangMasukTable({ f }: { f: TableForm }) {
             const name = row.name || `baris ${index + 1}`;
             const batas = Math.min(row.sisa || MAX_QTY, MAX_QTY);
             const overSisa = Number(row.qtyArrived) > row.sisa;
+            const sisaKurang = sisaSetelahKedatangan(row);
+            const sudahBertahap = row.purchaseOrderLineId > 0 && row.sisa < Number(row.qtyPurchased || 0);
             return (
               <tr key={row.key} className={overSisa ? 'bg-red-50' : ''}>
                 <td className={`${cellClass} text-center text-gray-700`}>{index + 1}</td>
@@ -48,7 +51,12 @@ export default function BarisBarangMasukTable({ f }: { f: TableForm }) {
                 </td>
                 <td className={`${cellClass} text-center text-gray-700`}>{row.unit || '-'}</td>
                 <td className={`${cellClass} text-center font-mono text-xs text-gray-600`}>{row.code || '-'}</td>
-                <td className={`${cellClass} text-center`}>{Number(row.qtyPurchased || 0).toLocaleString('id-ID')}</td>
+                <td className={`${cellClass} text-center`}>
+                  <span>{Number(row.qtyPurchased || 0).toLocaleString('id-ID')}</span>
+                  {sudahBertahap && (
+                    <span className="block text-xs text-gray-500 mt-0.5">Sisa PO: {row.sisa.toLocaleString('id-ID')}</span>
+                  )}
+                </td>
                 <td className={`${cellClass} text-center`}>
                   {f.preview ? <span className="font-semibold">{Number(row.qtyArrived).toLocaleString('id-ID')}</span> : (
                     <div className="flex items-center justify-center">
@@ -65,6 +73,9 @@ export default function BarisBarangMasukTable({ f }: { f: TableForm }) {
                     </div>
                   )}
                 </td>
+                <td className={`${cellClass} text-center font-semibold ${sisaKurang === null ? 'text-gray-400' : sisaKurang === 0 ? 'text-emerald-600' : 'text-orange-600'}`}>
+                  {sisaKurang === null ? '-' : sisaKurang.toLocaleString('id-ID')}
+                </td>
                 {!f.preview && <td className={`${cellClass} text-center`}>
                   <button type="button" aria-label={`Hapus ${name}`} onClick={() => f.hapusBaris(row.key)} className="text-gray-400 hover:text-red-600">
                     <Trash2 className="w-4 h-4" />
@@ -78,6 +89,7 @@ export default function BarisBarangMasukTable({ f }: { f: TableForm }) {
           <td colSpan={4} className={cellClass}>Total</td>
           <td className={`${cellClass} text-center`}>{f.baris.reduce((sum, row) => sum + Number(row.qtyPurchased || 0), 0).toLocaleString('id-ID')}</td>
           <td className={`${cellClass} text-center`}>{f.baris.reduce((sum, row) => sum + Number(row.qtyArrived), 0).toLocaleString('id-ID')}</td>
+          <td className={`${cellClass} text-center`}>{f.baris.reduce((sum, row) => sum + (sisaSetelahKedatangan(row) ?? 0), 0).toLocaleString('id-ID')}</td>
         </tr></tfoot>}
       </table>
     </div>

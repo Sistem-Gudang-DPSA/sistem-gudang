@@ -34,7 +34,7 @@ export default function FormBarangMasukModal({ onClose, onSave }: { onClose: () 
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-md p-4">
       <form role="dialog" aria-modal="true" aria-labelledby="barang-masuk-title" aria-describedby="barang-masuk-qc-note"
         noValidate onSubmit={(event) => { event.preventDefault(); f.openPreview(false); }}
-        className="relative bg-white rounded-xl shadow-2xl w-full max-w-4xl max-h-full overflow-y-auto p-6 sm:p-8 animate-in zoom-in-95 duration-200">
+        className="relative bg-white rounded-xl shadow-2xl w-full max-w-5xl max-h-full overflow-y-auto p-6 sm:p-8 animate-in zoom-in-95 duration-200">
         <fieldset disabled={f.saving} className="min-w-0 border-0 p-0 m-0">
           <button type="button" aria-label="Tutup" onClick={onClose} disabled={f.saving}
             className="absolute top-5 right-5 w-8 h-8 flex items-center justify-center rounded-full bg-gray-50 text-gray-400 hover:bg-gray-100 hover:text-gray-700 disabled:opacity-50">

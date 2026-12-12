@@ -32,6 +32,12 @@ export function totalQc(row: Pick<BarisBarangMasuk, 'qtyLolos' | 'qtyGagal'>): n
   return (keSeribu(row.qtyLolos) + keSeribu(row.qtyGagal)) / 1000;
 }
 
+export function sisaSetelahKedatangan(row: Pick<BarisBarangMasuk, 'purchaseOrderLineId' | 'sisa' | 'qtyArrived'>): number | null {
+  if (!row.purchaseOrderLineId) return null;
+  const datang = !peringatanJumlahMasuk(row.qtyArrived, 'kedatangan') ? keSeribu(row.qtyArrived) : 0;
+  return Math.max(0, Math.round(row.sisa * 1000) - datang) / 1000;
+}
+
 // Kosong belum dianggap salah di kolom; kewajiban mengisi diperiksa saat Simpan.
 export const peringatanQc = (value: string) => !value || /^(?:\d+(?:\.\d{1,3})?|\.\d{1,3})$/.test(value) ? '' : 'Lengkapi angka desimal.';
 
