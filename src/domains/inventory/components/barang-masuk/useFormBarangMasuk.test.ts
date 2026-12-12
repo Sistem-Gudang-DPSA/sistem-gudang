@@ -1,5 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { peringatanJumlahMasuk } from './useFormBarangMasuk';
+import { peringatanJumlahMasuk, sisaSetelahKedatangan } from './useFormBarangMasuk';
+
+describe('sisaSetelahKedatangan', () => {
+  it('mengembalikan null jika baris PO belum dipilih', () => {
+    expect(sisaSetelahKedatangan({ purchaseOrderLineId: 0, sisa: 0, qtyArrived: '1' })).toBeNull();
+  });
+
+  it('menghitung sisa kurang untuk kedatangan bertahap dan desimal', () => {
+    expect(sisaSetelahKedatangan({ purchaseOrderLineId: 11, sisa: 20, qtyArrived: '10' })).toBe(10);
+    expect(sisaSetelahKedatangan({ purchaseOrderLineId: 11, sisa: 10, qtyArrived: '10' })).toBe(0);
+    expect(sisaSetelahKedatangan({ purchaseOrderLineId: 11, sisa: 10, qtyArrived: '2.375' })).toBe(7.625);
+    expect(sisaSetelahKedatangan({ purchaseOrderLineId: 11, sisa: 10, qtyArrived: '' })).toBe(10);
+    expect(sisaSetelahKedatangan({ purchaseOrderLineId: 11, sisa: 10, qtyArrived: '15' })).toBe(0);
+  });
+});
 
 describe('validasi jumlah Barang Masuk', () => {
   it.each(['kedatangan', 'rekap'] as const)('shows a short warning for incomplete %s decimals', (field) => {
